@@ -119,6 +119,13 @@
       "remove": "{{name}} entfernen",
       "tooLarge": "Zu groß zum Anhängen: {{names}}. Eine Datei darf höchstens {{mb}} MB groß sein.",
       "tooMany": "Eine Nachricht kann höchstens {{max}} Dateien enthalten. Die übrigen wurden nicht angehängt.",
+      "unsupported": "Dateien dieser Art können nicht angehängt werden: {{names}}. Anhängen lassen sich Bilder, PDFs, Word-, PowerPoint- und Excel-Dateien sowie Textdateien.",
+      "drop": "Hier ablegen, um an die Nachricht anzuhängen",
+      "view": "{{name}} ansehen",
+      "open": "{{name}} öffnen",
+      "close": "Schließen",
+      "openFailed": "{{name}} konnte nicht geöffnet werden",
+      "openFailedBody": "Vielleicht ist die Datei nicht mehr bei der Unterhaltung gespeichert, oder auf diesem Computer gibt es kein Programm, das Dateien dieser Art öffnet.",
       "model": "Modell und Aufwand"
     },
     "picker": {

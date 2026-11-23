@@ -151,11 +151,8 @@ test.describe('states', () => {
     await openApp(page, { script: 'template-create' });
     await page.getByTestId('panel-splitter').focus();
     await page.keyboard.press('Home');
-    await fillTemplateForm(page, 'he');
-    await settle(page);
-    await page.screenshot({ path: out('template-narrowest-1366-form') });
-    await page.getByTestId('template-create').click();
-    await turnEnds(page, 1);
+    // Asked in the chat: the form of the actions panel went with the panel (ADR-139).
+    await askForTemplate(page, 'he');
     await draft(page).scrollIntoViewIfNeeded();
     await settle(page);
     await page.screenshot({ path: out('template-narrowest-1366-draft') });

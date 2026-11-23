@@ -14,14 +14,22 @@ use super::{
     EditJob, GenerateJob, ImageError, ImageEvent, ImageService, JobResult, ProviderDescriptor,
     ProviderStatus, Result,
 };
-use crate::storage::Storage;
+use crate::{storage::Storage, system_settings::SystemSettings};
 
 type Images<'a> = State<'a, Arc<ImageService>>;
 type Files<'a> = State<'a, Arc<Storage>>;
+type System<'a> = State<'a, Arc<SystemSettings>>;
 
-/// `image_providers()`: the registered providers with their capabilities (GEN-01).
+/// `image_providers()`: the providers offered, with their capabilities (GEN-01). Answered once
+/// this start has the organization's settings, which may add providers of its own agents, and
+/// those have said what they can do (ADR-144).
 #[tauri::command]
-pub async fn image_providers(images: Images<'_>) -> Result<Vec<ProviderDescriptor>> {
+pub async fn image_providers(
+    images: Images<'_>,
+    system: System<'_>,
+) -> Result<Vec<ProviderDescriptor>> {
+    system.wait().await;
+    images.prepare().await;
     Ok(images.descriptors())
 }
 
@@ -34,7 +42,11 @@ pub async fn image_probe(images: Images<'_>, provider_id: String) -> Result<Prov
 /// `image_default_provider()`: the id of the provider a job uses when it names none; `null`
 /// while neither the user nor the organization has chosen one (ADR-140).
 #[tauri::command]
-pub async fn image_default_provider(images: Images<'_>) -> Result<Option<String>> {
+pub async fn image_default_provider(
+    images: Images<'_>,
+    system: System<'_>,
+) -> Result<Option<String>> {
+    system.wait().await;
     Ok(images.default_provider())
 }
 

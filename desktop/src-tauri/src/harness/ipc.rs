@@ -14,7 +14,9 @@ use tauri::{
 
 use super::{
     AgentError, AgentEvent, DiagnosticsView, HarnessDescriptor, HarnessManager, HarnessStatus,
-    Result, SessionConfig, UserTurn, manager::AttachmentChunk, transcript,
+    Result, SessionConfig, UserTurn,
+    manager::{AttachmentChunk, file_in},
+    opening, transcript,
 };
 use crate::{storage::Storage, system_settings::SystemSettings};
 
@@ -188,27 +190,14 @@ pub async fn agent_attach(
     storage: State<'_, Arc<Storage>>,
     request: Request<'_>,
 ) -> Result<String> {
-    let header = |name: &str| -> Result<String> {
-        let invalid = || AgentError::invalid_input(format!("missing or malformed header {name}"));
-        let value = request.headers().get(name).ok_or_else(invalid)?;
-        let value = value.to_str().map_err(|_| invalid())?;
-        percent_decode_str(value)
-            .decode_utf8()
-            .map(std::borrow::Cow::into_owned)
-            .map_err(|_| invalid())
-    };
-    let thread = header("x-thread")?;
-    let name = header("x-file-name")?;
+    let thread = header(&request, "x-thread")?;
+    let name = header(&request, "x-file-name")?;
     let workspace_id = request
         .headers()
         .get("x-workspace-id")
-        .map(|_| header("x-workspace-id"))
+        .map(|_| header(&request, "x-workspace-id"))
         .transpose()?;
-    let bytes = match request.body() {
-        InvokeBody::Raw(bytes) => bytes.clone(),
-        InvokeBody::Json(value) => serde_json::from_value(value.clone())
-            .map_err(|e| AgentError::invalid_input(format!("the body is not bytes: {e}")))?,
-    };
+    let bytes = body(&request)?;
     let manager = Arc::clone(&manager);
     let storage = Arc::clone(&storage);
     off_main(move || {
@@ -235,6 +224,79 @@ pub async fn agent_attach(
         }
     })
     .await
+}
+
+/// A header of a request whose body is a file, percent-decoded.
+fn header(request: &Request<'_>, name: &str) -> Result<String> {
+    let invalid = || AgentError::invalid_input(format!("missing or malformed header {name}"));
+    let value = request.headers().get(name).ok_or_else(invalid)?;
+    let value = value.to_str().map_err(|_| invalid())?;
+    percent_decode_str(value)
+        .decode_utf8()
+        .map(std::borrow::Cow::into_owned)
+        .map_err(|_| invalid())
+}
+
+/// The bytes of a request whose body is a file.
+fn body(request: &Request<'_>) -> Result<Vec<u8>> {
+    match request.body() {
+        InvokeBody::Raw(bytes) => Ok(bytes.clone()),
+        InvokeBody::Json(value) => serde_json::from_value(value.clone())
+            .map_err(|e| AgentError::invalid_input(format!("the body is not bytes: {e}"))),
+    }
+}
+
+/// Opens a copy of a file of a chat in the program the system opens its kind with.
+fn open_copy(name: &str, bytes: &[u8]) -> Result<()> {
+    let path = opening::copy(&std::env::temp_dir(), name, bytes)?;
+    tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|error| {
+        AgentError::internal(format!("could not open {}: {error}", path.display()))
+    })
+}
+
+/// `agent_open_attachment({ thread, name, workspaceId })`: opens an attachment of a conversation
+/// (the path `agent_attach` returned) in the program the system opens its kind with, from a copy
+/// (ADR-143). It is looked for where the conversation's sessions read it, and then with the open
+/// document, which keeps it after that folder is gone.
+#[tauri::command]
+pub async fn agent_open_attachment(
+    manager: Manager<'_>,
+    storage: State<'_, Arc<Storage>>,
+    thread: String,
+    name: String,
+    workspace_id: Option<String>,
+) -> Result<()> {
+    let manager = Arc::clone(&manager);
+    let storage = Arc::clone(&storage);
+    off_main(move || {
+        let mut file = manager.attachment_file(&thread, &name)?;
+        if file.is_none()
+            && let Some(workspace_id) = workspace_id
+        {
+            let (_, thread_id) = thread
+                .rsplit_once('/')
+                .ok_or_else(|| AgentError::invalid_input("invalid thread key"))?;
+            let kept = storage
+                .chat_uploads_dir(&workspace_id, thread_id)
+                .map_err(|error| AgentError::invalid_input(error.message))?;
+            file = file_in(&kept, &name);
+        }
+        let file = file.ok_or_else(|| {
+            AgentError::invalid_input(format!("the conversation has no attachment {name:?}"))
+        })?;
+        let bytes = std::fs::read(&file).map_err(|e| AgentError::io("read the attachment", &e))?;
+        open_copy(&name, &bytes)
+    })
+    .await
+}
+
+/// `agent_open_file`: opens a file of the message being written, which is stored nowhere yet, as
+/// `agent_open_attachment` does. The body is its bytes; its name travels as `x-file-name`.
+#[tauri::command]
+pub async fn agent_open_file(request: Request<'_>) -> Result<()> {
+    let name = header(&request, "x-file-name")?;
+    let bytes = body(&request)?;
+    off_main(move || open_copy(&name, &bytes)).await
 }
 
 /// `agent_read_attachment({ thread, name, offset })`: a text-only, bounded read from the

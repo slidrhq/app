@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ClipboardEvent,
+  type DragEvent,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
@@ -21,6 +22,7 @@ import {
   CircleAlert,
   CircleStop,
   FileText,
+  FileUp,
   Image as ImageIcon,
   LocateFixed,
   Paperclip,
@@ -34,6 +36,8 @@ import {
 import {
   Button,
   cx,
+  Dialog,
+  DialogContent,
   EmptyState,
   Icon,
   IconButton,
@@ -42,6 +46,7 @@ import {
   Spinner,
   Textarea,
   Toggle,
+  Tooltip,
 } from '@slidr/ui';
 import { threadIdOf, type Activity, type Attachment, type ChatThread } from '../agent/agentService';
 import type {
@@ -58,7 +63,7 @@ import type {
 import { exportCard } from '../export/card';
 import { ExportCard } from '../export/ExportCard';
 import { pickFiles } from '../objects/insert';
-import { ask, openSettings, useDeck, useEditor } from '../shell';
+import { ask, openSettings, tell, useAssetResolver, useDeck, useEditor } from '../shell';
 import { TemplateDraftCard } from '../templates/DraftCard';
 import { actionLabel } from './actionLabels';
 import { accepted, ATTACHABLE, pastedFiles, readAttachment, refusals } from './attachments';
@@ -481,34 +486,145 @@ function ProblemCard({
   );
 }
 
-/* ---------------------------------------------------------------- a turn */
+/* ---------------------------------------------------------------- the files of a message */
 
-/** A file of a message: its name, and whether it is a picture. */
+/** A file of the conversation, sent or being written, which the chat can open (ADR-143). */
+type OpenFile = (file: Attachment | EntryAttachment) => void;
+
+/**
+ * A URL of the bytes of a picture of the message being written, while it is shown (ADR-143).
+ * The effect makes it and revokes it, as the photo tiles of the stock tab do, and tells it after
+ * it has run: an effect that is undone at once (StrictMode runs each one twice) tells nothing.
+ * Before the screen is painted, so the picture does not come in after its name.
+ */
+function useDraftPicture(file: Attachment): string | undefined {
+  const [made, setMade] = useState<{ file: Attachment; url: string }>();
+  useLayoutEffect(() => {
+    if (!file.mime.startsWith('image/')) return;
+    const url = URL.createObjectURL(new Blob([file.bytes.slice()], { type: file.mime }));
+    let live = true;
+    void Promise.resolve().then(() => live && setMade({ file, url }));
+    return () => {
+      live = false;
+      URL.revokeObjectURL(url);
+    };
+  }, [file]);
+  return made?.file === file ? made.url : undefined;
+}
+
+/** Where a picture sent with a message is drawn from: its asset, while the deck still has it. */
+function useSentPicture(file: EntryAttachment): string | undefined {
+  const resolveAsset = useAssetResolver();
+  const asset = useDeck((s) => (file.assetId ? s.deck.assets[file.assetId] : undefined));
+  return asset ? resolveAsset(asset) : undefined;
+}
+
+/**
+ * A file of a message (CHT-U05, ADR-143). A picture is a small picture of itself, which shows it
+ * larger when pressed; any other file is its name, which opens it in the program the system
+ * opens its kind with. A picture there is nothing to draw from, or that does not draw (a kind
+ * the webview does not know), is shown and opened as a file.
+ */
 function FileChip({
-  file,
+  name,
+  kind,
+  src,
+  onOpen,
   onRemove,
 }: {
-  file: Pick<EntryAttachment, 'name' | 'kind'>;
+  name: string;
+  kind: 'image' | 'file';
+  src: string | undefined;
+  onOpen: () => void;
   onRemove?: () => void;
 }) {
   const { t } = useTranslation('ai');
+  const [broken, setBroken] = useState<string>();
+  const [viewing, setViewing] = useState(false);
+  const focusRing =
+    'outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ui-focus';
+  if (kind === 'image' && src && broken !== src) {
+    return (
+      <span data-testid="attachment" data-kind="image" className="relative size-14 shrink-0">
+        <Tooltip content={name}>
+          <button
+            type="button"
+            aria-label={t('composer.view', { name })}
+            data-testid="attachment-open"
+            className={cx(
+              'block size-full overflow-hidden rounded-control border border-ui-line bg-ui-raised transition-colors hover:border-ui-line-strong',
+              focusRing,
+            )}
+            onClick={() => setViewing(true)}
+          >
+            <img
+              src={src}
+              alt=""
+              draggable={false}
+              className="size-full object-cover"
+              onError={() => setBroken(src)}
+            />
+          </button>
+        </Tooltip>
+        {onRemove && (
+          <IconButton
+            icon={X}
+            size="sm"
+            label={t('composer.remove', { name })}
+            noTooltip
+            className="absolute -end-1.5 -top-1.5 size-5 rounded-full border border-ui-line bg-ui-raised shadow-overlay"
+            onClick={onRemove}
+          />
+        )}
+        <Dialog open={viewing} onOpenChange={setViewing}>
+          <DialogContent
+            title={<span dir="auto">{name}</span>}
+            size="wide"
+            closeLabel={t('composer.close')}
+            data-testid="attachment-view"
+          >
+            {/* At its own size at most: a small picture is not blown up into a blur. */}
+            <div className="flex justify-center rounded-small bg-ui-canvas p-3">
+              <img
+                src={src}
+                alt={name}
+                draggable={false}
+                className="max-h-[70vh] max-w-full object-contain"
+              />
+            </div>
+          </DialogContent>
+        </Dialog>
+      </span>
+    );
+  }
   return (
     <span
       data-testid="attachment"
-      data-kind={file.kind}
-      className="flex h-control-sm max-w-full items-center gap-1.5 rounded-control border border-ui-line ps-2 pe-1 text-xs text-ui-fg"
+      data-kind={kind}
+      className="flex h-control-sm max-w-full items-center rounded-control border border-ui-line pe-1 text-xs text-ui-fg"
     >
-      <Icon icon={file.kind === 'image' ? ImageIcon : FileText} className="text-ui-fg-muted" />
-      <span dir="auto" className="min-w-0 truncate pe-1">
-        {file.name}
-      </span>
+      <button
+        type="button"
+        aria-label={t('composer.open', { name })}
+        data-testid="attachment-open"
+        className={cx(
+          'flex h-full min-w-0 items-center gap-1.5 rounded-control ps-2 pe-1 transition-colors hover:bg-ui-hover',
+          focusRing,
+        )}
+        onClick={onOpen}
+      >
+        <Icon icon={kind === 'image' ? ImageIcon : FileText} className="text-ui-fg-muted" />
+        <span dir="auto" className="min-w-0 truncate">
+          {name}
+        </span>
+      </button>
       {onRemove && (
         <IconButton
           icon={X}
           size="sm"
-          label={t('composer.remove', { name: file.name })}
+          label={t('composer.remove', { name })}
           noTooltip
-          className="-me-0.5 size-5"
+          className="size-5"
           onClick={onRemove}
         />
       )}
@@ -516,8 +632,38 @@ function FileChip({
   );
 }
 
+/** A file of the message being written. */
+function DraftFile({
+  file,
+  onOpen,
+  onRemove,
+}: {
+  file: Attachment;
+  onOpen: OpenFile;
+  onRemove: () => void;
+}) {
+  const src = useDraftPicture(file);
+  return (
+    <FileChip
+      name={file.name}
+      kind={file.mime.startsWith('image/') ? 'image' : 'file'}
+      src={src}
+      onOpen={() => onOpen(file)}
+      onRemove={onRemove}
+    />
+  );
+}
+
+/** A file sent with a message. */
+function SentFile({ file, onOpen }: { file: EntryAttachment; onOpen: OpenFile }) {
+  const src = useSentPicture(file);
+  return <FileChip name={file.name} kind={file.kind} src={src} onOpen={() => onOpen(file)} />;
+}
+
+/* ---------------------------------------------------------------- a turn */
+
 /** What the user asked: their words, or the name of the action they pressed (SPEC 4.3). */
-function UserMessage({ entry }: { entry: UserEntry }) {
+function UserMessage({ entry, onOpen }: { entry: UserEntry; onOpen: OpenFile }) {
   const { t } = useTranslation('ai');
   const words = entry.action ? actionLabel(t, entry.action) : entry.text;
   return (
@@ -539,9 +685,9 @@ function UserMessage({ entry }: { entry: UserEntry }) {
         </div>
       )}
       {entry.attachments && entry.attachments.length > 0 && (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {entry.attachments.map((file, i) => (
-            <FileChip key={i} file={file} />
+            <SentFile key={i} file={file} onOpen={onOpen} />
           ))}
         </div>
       )}
@@ -688,13 +834,86 @@ function Working({ activity, stopping }: { activity: Activity | null; stopping: 
   );
 }
 
+/**
+ * Takes files into the message being written (CHT-U05): as many as it still has room for, of the
+ * kinds it takes (ADR-143), from the file dialog, a paste or a drop on the chat. `refused` says
+ * why files of the last offer are not in the message, until the files change again.
+ */
+function useAttaching(draft: () => Draft, onDraft: (change: (draft: Draft) => Draft) => void) {
+  const { t } = useTranslation('ai');
+  const [refused, setRefused] = useState<string[]>([]);
+  const add = async (offered: readonly File[]) => {
+    const offer = accepted(offered, draft().files.length);
+    setRefused(refusals(t, offer));
+    const read = await Promise.all(offer.files.map((file) => readAttachment(file)));
+    // Into the draft as it is by now: reading a file takes a while.
+    if (read.length > 0) onDraft((now) => ({ ...now, files: [...now.files, ...read] }));
+  };
+  return { refused, add, clear: () => setRefused([]) };
+}
+
+type Attaching = ReturnType<typeof useAttaching>;
+
+/** Whether what is dragged is files of the system, not words or a picture of the deck. */
+const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files');
+
+/**
+ * The chat takes files dropped anywhere on it into the message being written (ADR-143), and
+ * says where they go while they are dragged over it. A drag goes in and out of every element it
+ * passes; it has left the chat when it has left as many as it entered.
+ */
+function useFileDrop(enabled: boolean, onFiles: (files: File[]) => void) {
+  const [over, setOver] = useState(false);
+  const depth = useRef(0);
+  const leave = () => {
+    depth.current = 0;
+    setOver(false);
+  };
+  // A drag that was over the chat when the composer went (the setup took its place) has left
+  // it: it must not be shown over the chat when the composer is back.
+  if (!enabled && over) setOver(false);
+  useEffect(() => {
+    if (!enabled) depth.current = 0;
+  }, [enabled]);
+  if (!enabled) return { over: false, handlers: {} };
+  return {
+    over,
+    handlers: {
+      onDragEnter: (event: DragEvent) => {
+        if (!carriesFiles(event)) return;
+        event.preventDefault();
+        depth.current += 1;
+        setOver(true);
+      },
+      onDragOver: (event: DragEvent) => {
+        if (!carriesFiles(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+      },
+      onDragLeave: (event: DragEvent) => {
+        if (!carriesFiles(event)) return;
+        depth.current = Math.max(0, depth.current - 1);
+        if (depth.current === 0) setOver(false);
+      },
+      onDrop: (event: DragEvent) => {
+        if (!carriesFiles(event)) return;
+        event.preventDefault();
+        leave();
+        onFiles(Array.from(event.dataTransfer.files));
+      },
+    },
+  };
+}
+
 function Composer({
   focus,
   threadId,
   busy,
   stopping,
   draft,
+  attaching,
   onDraft,
+  onOpen,
   onSend,
   onStop,
 }: {
@@ -709,31 +928,25 @@ function Composer({
    * there when the panel comes back to this chat, and a suggestion can put words here.
    */
   draft: Draft;
+  /** What takes files into the draft: the chat's, which takes dropped files too. */
+  attaching: Attaching;
   onDraft: (change: (draft: Draft) => Draft) => void;
+  onOpen: OpenFile;
   onSend: (text: string, files: readonly Attachment[]) => void;
   onStop: () => void;
 }) {
   const { t } = useTranslation('ai');
   const { text, files } = draft;
+  const { refused, add, clear } = attaching;
   const follow = useAiPreferences((s) => s.follow);
   const field = useRef<HTMLTextAreaElement>(null);
-  /** Why files of the last choice are not in the message: said until the files change again. */
-  const [refused, setRefused] = useState<string[]>([]);
   const ready = (text.trim().length > 0 || files.length > 0) && !busy;
   const send = () => {
     if (!ready) return;
     onSend(text, files);
     onDraft(() => NO_DRAFT);
-    setRefused([]);
+    clear();
     field.current?.focus();
-  };
-  /** Takes files into the message: as many as it still has room for (CHT-U05). */
-  const add = async (offered: readonly File[]) => {
-    const offer = accepted(offered, files.length);
-    setRefused(refusals(t, offer));
-    const read = await Promise.all(offer.files.map((file) => readAttachment(file)));
-    // Into the draft as it is by now: reading a file takes a while.
-    if (read.length > 0) onDraft((now) => ({ ...now, files: [...now.files, ...read] }));
   };
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     // A pasted screenshot is a file; pasted words stay the field's own business.
@@ -756,15 +969,16 @@ function Composer({
           role="list"
           aria-label={t('composer.attached')}
           data-testid="composer-files"
-          className="flex flex-wrap gap-1"
+          className="flex flex-wrap items-center gap-1"
         >
           {files.map((file, i) => (
-            <FileChip
+            <DraftFile
               key={i}
-              file={{ name: file.name, kind: file.mime.startsWith('image/') ? 'image' : 'file' }}
+              file={file}
+              onOpen={onOpen}
               onRemove={() => {
                 onDraft((now) => ({ ...now, files: now.files.filter((_, at) => at !== i) }));
-                setRefused([]);
+                clear();
               }}
             />
           ))}
@@ -963,6 +1177,18 @@ export function Chat({
   const { drafts } = aiOf(useEditor());
   const subject = threadIdOf(scope);
   const draft = useStore(drafts.store, (all) => all[subject] ?? NO_DRAFT);
+  const onDraft = (change: (draft: Draft) => Draft) => drafts.change(subject, change);
+  // Read when the files are offered, not when the chat was drawn: two offers may follow at once.
+  const attaching = useAttaching(() => drafts.store.getState()[subject] ?? NO_DRAFT, onDraft);
+  /** Opens a file of the conversation (ADR-143), and says so when it could not. */
+  const open: OpenFile = (file) => {
+    thread
+      .open(file)
+      .catch(
+        () =>
+          void tell(t('composer.openFailed', { name: file.name }), t('composer.openFailedBody')),
+      );
+  };
   const pick = (prompt: string) => {
     drafts.change(subject, (now) => ({ ...now, text: prompt }));
     // The caret goes after the words, where an opening that ends mid-sentence is finished.
@@ -983,6 +1209,9 @@ export function Chat({
   // Who makes the images is asked once the turn is over: a job that met a provider that could
   // not run must not take the Stop button away from the turn still running (ADR-140).
   const setupShown = setup.needed && !(setup.images && state.busy);
+  const composing = !setupShown && !setup.checking;
+  // Files dropped on the chat go into the message, while there is a message to write.
+  const drop = useFileDrop(composing, (files) => void attaching.add(files));
 
   let content: ReactNode;
   if (exporting && state.entries.length === 0) {
@@ -1015,7 +1244,7 @@ export function Chat({
       <div className="flex flex-col gap-4 px-4 pt-1 pb-3">
         {state.entries.map((entry, index) =>
           entry.type === 'user' ? (
-            <UserMessage key={entry.id} entry={entry} />
+            <UserMessage key={entry.id} entry={entry} onOpen={open} />
           ) : (
             <AssistantTurn
               key={entry.id}
@@ -1043,8 +1272,20 @@ export function Chat({
       data-testid="chat"
       data-scope={scope.kind}
       data-thread={thread.id}
-      className="flex min-h-0 flex-1 flex-col"
+      className="relative flex min-h-0 flex-1 flex-col"
+      {...drop.handlers}
     >
+      {drop.over && (
+        // Over everything the chat shows, and in the way of nothing: the drop lands on the chat.
+        <div
+          aria-hidden
+          data-testid="chat-drop"
+          className="pointer-events-none absolute inset-2 z-10 flex flex-col items-center justify-center gap-2 rounded-panel border-2 border-dashed border-ui-accent bg-ui-panel/90 text-sm font-medium text-ui-accent-fg"
+        >
+          <Icon icon={FileUp} size="lg" />
+          {t('composer.drop')}
+        </div>
+      )}
       <ConversationBar thread={thread} />
       <div
         ref={frame}
@@ -1060,14 +1301,16 @@ export function Chat({
       {deck && <Gallery />}
       {/* A template the agent drafted is shown before anything is saved (THM-06). */}
       {deck && <TemplateDraftCard />}
-      {!setupShown && !setup.checking && (
+      {composing && (
         <Composer
           focus={deck ? focus : null}
           threadId={thread.id}
           busy={state.busy}
           stopping={state.stopping}
           draft={draft}
-          onDraft={(change) => drafts.change(subject, change)}
+          attaching={attaching}
+          onDraft={onDraft}
+          onOpen={open}
           onSend={(text, files) => {
             stick();
             void thread.send(text, files.length > 0 ? { attachments: files } : {});

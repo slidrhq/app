@@ -95,6 +95,8 @@ function pageHarness(): { client: AgentClient; connectBridge: typeof connectTool
       probe: async (id) => (await loaded).client.probe(id),
       start: async (...args) => (await loaded).client.start(...args),
       attach: async (...args) => (await loaded).client.attach(...args),
+      openAttachment: async (...args) => (await loaded).client.openAttachment?.(...args),
+      openFile: async (file) => (await loaded).client.openFile?.(file),
       send: async (...args) => (await loaded).client.send(...args),
       interrupt: async (id) => (await loaded).client.interrupt(id),
       close: async (id) => (await loaded).client.close(id),

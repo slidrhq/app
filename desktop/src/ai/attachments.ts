@@ -1,7 +1,7 @@
 /**
- * Files on their way into a message (CHT-U05): chosen in the file dialog, or pasted, which is
- * how a screenshot arrives. A file is read here, once; the agent service stores it with the
- * conversation and, when it is a picture, with the document.
+ * Files on their way into a message (CHT-U05): chosen in the file dialog, pasted, which is how a
+ * screenshot arrives, or dropped on the chat (ADR-143). A file is read here, once; the agent
+ * service stores it with the conversation and, when it is a picture, with the document.
  */
 import type { TFunction } from 'i18next';
 import type { Attachment } from '../agent/agentService';
@@ -29,8 +29,29 @@ function mimeOf(file: File): string {
     csv: 'text/csv',
     json: 'application/json',
     pdf: 'application/pdf',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    gif: 'image/gif',
+    webp: 'image/webp',
+    svg: 'image/svg+xml',
   };
   return (extension && known[extension]) || '';
+}
+
+/**
+ * Whether a message takes a file of this kind: one the file dialog offers (`ATTACHABLE`), by its
+ * extension or its media type. A file chosen under "All files", pasted or dropped is held to the
+ * same list (ADR-143): the agent could do nothing with any other.
+ */
+export function isAttachable(file: File): boolean {
+  const mime = mimeOf(file).toLowerCase();
+  const extension = /\.([^.]+)$/.exec(file.name)?.[1]?.toLowerCase();
+  return ATTACHABLE.split(',').some((kind) => {
+    if (kind.startsWith('.')) return extension === kind.slice(1);
+    if (kind.endsWith('/*')) return mime.startsWith(kind.slice(0, -1));
+    return mime === kind;
+  });
 }
 
 export async function readAttachment(file: File, use?: string): Promise<Attachment> {
@@ -65,6 +86,8 @@ export function pastedFiles(data: DataTransfer | null, taken: number): File[] {
 export interface Offer {
   /** The files the message takes. */
   files: File[];
+  /** Left out: of a kind the message does not take. */
+  unsupported: File[];
   /** Left out: larger than a file of a message may be. */
   tooLarge: File[];
   /** Left out: how many more than the message still had room for. */
@@ -77,18 +100,23 @@ export interface Offer {
  * `taken` is how many files the message has already.
  */
 export function accepted(offered: readonly File[], taken: number): Offer {
-  const fits = offered.filter((file) => file.size <= MAX_BYTES);
+  const kinds = offered.filter(isAttachable);
+  const fits = kinds.filter((file) => file.size <= MAX_BYTES);
   const files = fits.slice(0, Math.max(0, MAX_FILES - taken));
   return {
     files,
-    tooLarge: offered.filter((file) => file.size > MAX_BYTES),
+    unsupported: offered.filter((file) => !isAttachable(file)),
+    tooLarge: kinds.filter((file) => file.size > MAX_BYTES),
     tooMany: fits.length - files.length,
   };
 }
 
 /** Why files were left out, in the user's words and with the limit; nothing when none was. */
-export function refusals(t: TFunction<'ai'>, { tooLarge, tooMany }: Offer): string[] {
+export function refusals(t: TFunction<'ai'>, { unsupported, tooLarge, tooMany }: Offer): string[] {
   return [
+    ...(unsupported.length > 0
+      ? [t('composer.unsupported', { names: unsupported.map((file) => file.name).join(', ') })]
+      : []),
     ...(tooLarge.length > 0
       ? [
           t('composer.tooLarge', {

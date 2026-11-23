@@ -38,6 +38,11 @@ export interface CustomAgent {
     | { winget: string; source?: string }
     | { npm: string }
     | { package: string; sha256: string; size: number };
+  /**
+   * The organization offers it as an image provider too (ADR-144): the core lists it among the
+   * image providers, installed and signed in as the agent is.
+   */
+  images?: boolean;
 }
 
 export interface SystemPolicy {

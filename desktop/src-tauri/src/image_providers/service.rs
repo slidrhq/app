@@ -44,7 +44,10 @@ const NOT_CHOSEN: &str = "No image provider is chosen yet, so no image can be ma
 
 /// Owns the providers and the running jobs. Shared by the IPC commands; testable without Tauri.
 pub struct ImageService {
-    providers: Vec<Slot>,
+    /// The app's own providers, then the organization's (ADR-144), which come with its settings.
+    providers: RwLock<Vec<Arc<Slot>>>,
+    /// How many of `providers` are the app's own.
+    builtin: usize,
     /// Those the organization offers, and its default (ADR-117); without its settings, all.
     offer: RwLock<Offer>,
     /// Where the user's choice of default provider is kept, in the section `images`.
@@ -56,8 +59,34 @@ pub struct ImageService {
 /// A provider and how many images it may still start right now, over all jobs.
 struct Slot {
     provider: Arc<dyn ImageProvider>,
-    descriptor: ProviderDescriptor,
-    free: Arc<Semaphore>,
+    /// The places of its images, and how many it had when they were made.
+    free: Mutex<(u32, Arc<Semaphore>)>,
+}
+
+impl Slot {
+    fn new(provider: Arc<dyn ImageProvider>) -> Arc<Self> {
+        let most = provider.descriptor().capabilities.max_parallel.max(1);
+        Arc::new(Self {
+            provider,
+            free: Mutex::new((most, Arc::new(Semaphore::new(most as usize)))),
+        })
+    }
+
+    fn descriptor(&self) -> ProviderDescriptor {
+        self.provider.descriptor()
+    }
+
+    /// The places of its images: as many as it says now that it makes at once. When its program
+    /// has said another number since (ADR-144), the images to come take places of that number,
+    /// and those already running keep theirs.
+    fn free(&self) -> Arc<Semaphore> {
+        let most = self.descriptor().capabilities.max_parallel.max(1);
+        let mut free = lock(&self.free);
+        if free.0 != most {
+            *free = (most, Arc::new(Semaphore::new(most as usize)));
+        }
+        Arc::clone(&free.1)
+    }
 }
 
 /// The `images` section of the settings, as far as this service reads it.
@@ -79,22 +108,10 @@ impl ImageService {
     /// A service over `providers`. None is the default until the user, or the organization,
     /// chooses one.
     pub fn new(settings: Arc<Settings>, providers: Vec<Arc<dyn ImageProvider>>) -> Self {
-        let providers = providers
-            .into_iter()
-            .map(|provider| {
-                let descriptor = provider.descriptor();
-                let free = Arc::new(Semaphore::new(
-                    descriptor.capabilities.max_parallel.max(1) as usize
-                ));
-                Slot {
-                    provider,
-                    descriptor,
-                    free,
-                }
-            })
-            .collect();
+        let providers: Vec<Arc<Slot>> = providers.into_iter().map(Slot::new).collect();
         Self {
-            providers,
+            builtin: providers.len(),
+            providers: RwLock::new(providers),
             offer: RwLock::new(Offer::default()),
             settings,
             jobs: Mutex::new(HashMap::new()),
@@ -104,6 +121,37 @@ impl ImageService {
     /// Offers only what the organization's settings offer, its default first, from now on.
     pub fn set_offer(&self, offer: Offer) {
         *self.offer.write().unwrap_or_else(PoisonError::into_inner) = offer;
+    }
+
+    /// Offers the providers of the organization's own agents (ADR-144) from now on, after the
+    /// app's own, in place of those it offered before. A job running on one goes on.
+    pub fn set_custom(&self, providers: Vec<Arc<dyn ImageProvider>>) {
+        let mut all = self
+            .providers
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        all.truncate(self.builtin);
+        all.extend(providers.into_iter().map(Slot::new));
+    }
+
+    fn slots(&self) -> Vec<Arc<Slot>> {
+        self.providers
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Has every provider learn what it can do, once a run, for those whose program is the one to
+    /// say it (ADR-144): before they are listed, or one of them chosen.
+    pub async fn prepare(&self) {
+        let tasks: Vec<_> = self
+            .slots()
+            .into_iter()
+            .map(|slot| tokio::spawn(async move { slot.provider.prepare().await }))
+            .collect();
+        for task in tasks {
+            let _ = task.await;
+        }
     }
 
     fn offer(&self) -> Offer {
@@ -132,11 +180,7 @@ impl ImageService {
 
     /// The providers offered, in registration order, the organization's default first.
     pub fn descriptors(&self) -> Vec<ProviderDescriptor> {
-        let descriptors = self
-            .providers
-            .iter()
-            .map(|slot| slot.descriptor.clone())
-            .collect();
+        let descriptors = self.slots().iter().map(|slot| slot.descriptor()).collect();
         self.offer().arrange(
             descriptors,
             |descriptor| descriptor.id.clone(),
@@ -152,12 +196,12 @@ impl ImageService {
     /// The provider a job uses when it names none: the user's choice while it is offered, else
     /// the organization's. None until one of them chooses: the app picks none itself (ADR-140).
     pub fn default_provider(&self) -> Option<String> {
-        self.chosen().map(|slot| slot.descriptor.id.clone())
+        self.chosen().map(|slot| slot.descriptor().id)
     }
 
     /// Makes `provider_id` the default and remembers it across runs.
     pub fn set_default_provider(&self, provider_id: &str) -> Result<()> {
-        let id = self.slot(Some(provider_id))?.descriptor.id.clone();
+        let id = self.slot(Some(provider_id))?.descriptor().id;
         self.remember(&id)
     }
 
@@ -189,6 +233,7 @@ impl ImageService {
         }
         check_count(job.count)?;
         let slot = self.slot(job.provider.as_deref())?;
+        slot.provider.prepare().await;
         storage.assets_dir(workspace_id)?;
         let work = Work::Generate(GenerateRequest {
             prompt: job.prompt,
@@ -198,7 +243,7 @@ impl ImageService {
             storage,
             job_id,
             workspace_id,
-            slot,
+            &slot,
             job.count,
             work,
             Arc::new(deliver),
@@ -221,9 +266,11 @@ impl ImageService {
         }
         check_count(job.count)?;
         let slot = self.slot(job.provider.as_deref())?;
+        slot.provider.prepare().await;
+        let descriptor = slot.descriptor();
         let ProviderDescriptor {
             name, capabilities, ..
-        } = &slot.descriptor;
+        } = &descriptor;
         if capabilities.edit == EditSupport::None {
             return Err(ImageError::new(
                 ImageErrorKind::Unsupported,
@@ -259,7 +306,7 @@ impl ImageService {
             storage,
             job_id,
             workspace_id,
-            slot,
+            &slot,
             job.count,
             work,
             Arc::new(deliver),
@@ -288,11 +335,12 @@ impl ImageService {
     ) -> Result<JobResult> {
         let (registered, cancel) = self.register(job_id)?;
         let work = Arc::new(work);
+        let free = slot.free();
         let tasks: Vec<_> = (0..count)
             .map(|index| {
                 tokio::spawn(one_image(
                     Arc::clone(&slot.provider),
-                    Arc::clone(&slot.free),
+                    Arc::clone(&free),
                     Arc::clone(&work),
                     cancel.clone(),
                     Arc::clone(storage),
@@ -321,7 +369,7 @@ impl ImageService {
         }
         drop(registered);
         Ok(JobResult {
-            provider: slot.descriptor.id.clone(),
+            provider: slot.descriptor().id,
             images,
         })
     }
@@ -355,7 +403,7 @@ impl ImageService {
     }
 
     /// The provider `id` names, or the default one.
-    fn slot(&self, id: Option<&str>) -> Result<&Slot> {
+    fn slot(&self, id: Option<&str>) -> Result<Arc<Slot>> {
         match id {
             Some(id) => self.offered(id).ok_or_else(|| {
                 ImageError::new(
@@ -370,16 +418,16 @@ impl ImageService {
     }
 
     /// The provider `id` names, when it is registered and offered.
-    fn offered(&self, id: &str) -> Option<&Slot> {
+    fn offered(&self, id: &str) -> Option<Arc<Slot>> {
         let offer = self.offer();
-        self.providers.iter().find(|slot| {
-            slot.descriptor.id == id && (id == MOCK || offer.allows(&slot.descriptor.id))
-        })
+        self.slots()
+            .into_iter()
+            .find(|slot| slot.descriptor().id == id && (id == MOCK || offer.allows(id)))
     }
 
     /// The user's choice, while it is offered; else the organization's. Never the first
     /// provider by itself: until someone chooses, the chat asks (ADR-140).
-    fn chosen(&self) -> Option<&Slot> {
+    fn chosen(&self) -> Option<Arc<Slot>> {
         self.settings
             .read::<Choice>(SECTION)
             .default_provider
@@ -840,6 +888,103 @@ mod tests {
             assert!(request.mask.is_none(), "the service never passes a mask");
             self.0.edit(request, cancel).await
         }
+    }
+
+    /// A provider whose program says what it can do, as an organization's agent's does
+    /// (ADR-144): one image at a time and no edit until it is prepared, then four at once.
+    struct Learning {
+        mock: MockProvider,
+        prepared: std::sync::atomic::AtomicU32,
+    }
+
+    #[async_trait::async_trait]
+    impl ImageProvider for Learning {
+        fn descriptor(&self) -> ProviderDescriptor {
+            let mut descriptor = self.mock.descriptor();
+            descriptor.id = "learning".into();
+            descriptor.name = "Learning".into();
+            let prepared = self.prepared.load(std::sync::atomic::Ordering::SeqCst) > 0;
+            descriptor.capabilities.max_parallel = if prepared { 4 } else { 1 };
+            if !prepared {
+                descriptor.capabilities.edit = EditSupport::None;
+            }
+            descriptor
+        }
+
+        async fn prepare(&self) {
+            self.prepared
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+
+        async fn probe(&self) -> ProviderStatus {
+            self.mock.probe().await
+        }
+
+        async fn generate(
+            &self,
+            request: &GenerateRequest,
+            cancel: Cancel,
+        ) -> Result<GeneratedImage> {
+            self.mock.generate(request, cancel).await
+        }
+
+        async fn edit(&self, request: &EditRequest, cancel: Cancel) -> Result<GeneratedImage> {
+            self.mock.edit(request, cancel).await
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_organizations_providers_come_later_and_say_what_they_can_do() -> TestResult {
+        let bench = bench(4)?;
+        let ids = |service: &ImageService| {
+            service
+                .descriptors()
+                .into_iter()
+                .map(|descriptor| descriptor.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&bench.service), ["mock"]);
+        let learning = Arc::new(Learning {
+            mock: MockProvider::new(DELAY),
+            prepared: 0.into(),
+        });
+        bench
+            .service
+            .set_custom(vec![Arc::clone(&learning) as Arc<dyn ImageProvider>]);
+        // After the app's own, and as able as it says before it is asked.
+        assert_eq!(ids(&bench.service), ["mock", "learning"]);
+        assert_eq!(
+            bench.service.descriptors()[1].capabilities.edit,
+            EditSupport::None
+        );
+
+        // A job asks it first, and runs as many at once as it then says.
+        let began = Instant::now();
+        let mut job = Bench::generate_job("a red barn", 4);
+        job.provider = Some("learning".into());
+        let result = bench
+            .service
+            .generate(&bench.storage, "job-1", &bench.workspace, job, |_| {})
+            .await?;
+        assert_eq!(statuses(&result), ["stored"; 4]);
+        assert!(began.elapsed() < DELAY * 2, "{:?}", began.elapsed());
+        bench.service.prepare().await;
+        assert_eq!(bench.service.descriptors()[1].capabilities.max_parallel, 4);
+
+        // Settings read again put others in their place.
+        bench.service.set_custom(Vec::new());
+        assert_eq!(ids(&bench.service), ["mock"]);
+        let mut job = Bench::generate_job("a red barn", 1);
+        job.provider = Some("learning".into());
+        let gone = bench
+            .service
+            .generate(&bench.storage, "job-2", &bench.workspace, job, |_| {})
+            .await;
+        assert_eq!(
+            gone.err().map(|error| error.kind),
+            Some(ImageErrorKind::UnknownProvider)
+        );
+        Ok(())
     }
 
     #[tokio::test(start_paused = true)]

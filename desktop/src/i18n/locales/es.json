@@ -120,6 +120,13 @@
       "remove": "Quitar {{name}}",
       "tooLarge": "Demasiado grande para adjuntar: {{names}}. Cada archivo de un mensaje puede ocupar hasta {{mb}} MB.",
       "tooMany": "Un mensaje admite hasta {{max}} archivos. El resto no se adjuntó.",
+      "unsupported": "No se pueden adjuntar archivos de este tipo: {{names}}. Se pueden adjuntar imágenes, PDF, archivos de Word, PowerPoint y Excel, y archivos de texto.",
+      "drop": "Suelta aquí para adjuntar al mensaje",
+      "view": "Ver {{name}}",
+      "open": "Abrir {{name}}",
+      "close": "Cerrar",
+      "openFailed": "No se pudo abrir {{name}}",
+      "openFailedBody": "Puede que el archivo ya no esté guardado con la conversación, o que no haya en este equipo un programa que abra archivos de este tipo.",
       "model": "Modelo y esfuerzo"
     },
     "picker": {

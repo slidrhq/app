@@ -72,6 +72,12 @@ export interface EntryAction {
 export interface EntryAttachment {
   name: string;
   kind: 'image' | 'file';
+  /**
+   * Where the file was stored with the conversation, by the name it has there, which can differ
+   * from `name` (another file of that name came first): what opens it from the chat (ADR-143).
+   * Absent in a message of an earlier version, and in one whose files could not be stored.
+   */
+  path?: string;
   /** For a picture: the id it has among the deck's assets, so the chat can show it. */
   assetId?: string;
   /**

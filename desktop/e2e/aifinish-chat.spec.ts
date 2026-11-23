@@ -104,10 +104,11 @@ test('a message takes files: they show in the composer and in the chat, and a pi
   await choose(page, () => page.getByTestId('chat-attach').click(), LOGO.path);
   const pending = page.getByTestId('composer-files').getByTestId('attachment');
   await expect(pending).toHaveCount(1);
-  await expect(pending).toContainText('aifinish-logo.png');
+  // A picture is shown as itself, and named by the button that shows it larger (ADR-143).
+  await expect(pending.getByTestId('attachment-open')).toHaveAccessibleName(/aifinish-logo\.png/);
 
   // A file can be taken out again before the message goes.
-  await pending.getByRole('button').click();
+  await pending.getByRole('button', { name: 'הסרת aifinish-logo.png' }).click();
   await expect(page.getByTestId('composer-files')).toHaveCount(0);
   await choose(page, () => page.getByTestId('chat-attach').click(), LOGO.path);
 
@@ -129,7 +130,7 @@ test('a message takes files: they show in the composer and in the chat, and a pi
     );
   });
   await expect(pending).toHaveCount(2);
-  await expect(pending.nth(1)).toContainText('pasted-2.png');
+  await expect(pending.nth(1).getByTestId('attachment-open')).toHaveAccessibleName(/pasted-2\.png/);
 
   await say(page, 'שים את הלוגו בשקף הפתיחה');
   await expect(page.getByTestId('composer-files')).toHaveCount(0);

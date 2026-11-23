@@ -12,7 +12,9 @@
 //! A job is `count` images from one request. Its result is the return value of the call: one
 //! outcome per image. The events on the channel are only its progress.
 //!
-//! Providers live next to this file; [`registry`] is the only place that names them. The mock
+//! Providers live next to this file; [`registry`] is the only place that names them. The agents of
+//! the organization's own that its settings offer for images too are providers as well, added
+//! once those settings are read (ADR-144). The mock
 //! provider ([`mock`]) draws placeholder pictures, for tests and for UI work without cost.
 //! [`exact_edit`] is what a provider that edits through a web service lays around its call, so
 //! that the edit keeps the pixels it was not asked to change.
@@ -27,8 +29,8 @@ mod types;
 use async_trait::async_trait;
 use tokio::sync::watch;
 
-pub use registry::builtin;
 pub(crate) use registry::codex_executable;
+pub use registry::{builtin, custom};
 pub use service::ImageService;
 #[allow(unused_imports)]
 // The whole contract is public, whether or not this crate uses each part.
@@ -46,8 +48,13 @@ pub use types::{
 /// disk.
 #[async_trait]
 pub trait ImageProvider: Send + Sync {
-    /// Id, name and capabilities. Cheap and constant.
+    /// Id, name and capabilities. Cheap; constant, but for a provider whose capabilities its
+    /// program says, which they follow once [`Self::prepare`] or [`Self::probe`] has asked it.
     fn descriptor(&self) -> ProviderDescriptor;
+
+    /// Learns what it can do, for a provider whose program is the one to say: once a run, before
+    /// it is first listed or used. Most know it from the start, and do nothing.
+    async fn prepare(&self) {}
 
     /// Is it installed, which version, is it signed in. Never fails; a failure is a state.
     async fn probe(&self) -> ProviderStatus;

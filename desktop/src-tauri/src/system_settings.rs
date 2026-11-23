@@ -176,6 +176,14 @@ pub struct CustomAgent {
     pub env: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub install: Option<Install>,
+    /// Whether the organization offers it as an image provider too, its CLI making images with
+    /// `slidr image` (docs/custom-agent-cli.md §7, ADR-144). What it can do of them, its CLI says.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub images: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 fn is_id(id: &str) -> bool {
@@ -613,6 +621,12 @@ mod tests {
                 source: None
             })
         );
+        // An agent makes no images unless the organization says it does.
+        assert!(!acme.images);
+        let mut file = published();
+        file["agents"]["custom"][0]["images"] = json!(true);
+        let painter = Policy::parse(&file).ok_or("no settings")?;
+        assert!(painter.agents.custom[0].images);
         assert!(policy.languages.allows("he") && !policy.languages.allows("fr"));
         assert!(policy.stock.allows("unsplash"));
         assert_eq!(policy.stock.chosen(), Some("pexels"));

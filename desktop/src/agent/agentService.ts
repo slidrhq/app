@@ -711,6 +711,7 @@ export class ChatThread {
       shown.push({
         name: file.name,
         kind,
+        path,
         ...(asset ? { assetId: asset.id } : {}),
         ...(read ? { text: read.text } : {}),
       });
@@ -730,6 +731,23 @@ export class ChatThread {
       ? await storeImage?.(file).catch(() => undefined)
       : undefined;
     return { path, ...(asset ? { asset } : {}) };
+  }
+
+  /**
+   * Opens a file of the conversation in the program the system opens its kind with (ADR-143):
+   * one sent with a message, from where it was stored with the conversation, or, with its bytes,
+   * one of the message being written. Rejects when it cannot be opened.
+   */
+  async open(file: EntryAttachment | Attachment): Promise<void> {
+    const { client, bus } = this.#options;
+    if ('bytes' in file) {
+      if (!client.openFile) throw new AgentError('internal', 'files cannot be opened here');
+      await client.openFile(file);
+      return;
+    }
+    if (!client.openAttachment) throw new AgentError('internal', 'files cannot be opened here');
+    // A message of an earlier version kept no path: its file was stored under its own name.
+    await client.openAttachment(`${bus.deck.id}/${this.id}`, file.path ?? file.name);
   }
 
   /**

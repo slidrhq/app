@@ -76,6 +76,15 @@ export const he = {
     remove: 'הסרת {{name}}',
     tooLarge: 'גדול מדי לצירוף: {{names}}. קובץ של הודעה יכול להיות עד {{mb}}MB.',
     tooMany: 'הודעה נושאת עד {{max}} קבצים. מה שמעבר לכך לא צורף.',
+    unsupported:
+      'אי אפשר לצרף קבצים מהסוג הזה: {{names}}. אפשר לצרף תמונות, PDF, קובצי Word, PowerPoint ו-Excel וקובצי טקסט.',
+    drop: 'שחררו כאן כדי לצרף להודעה',
+    view: 'הצגת {{name}}',
+    open: 'פתיחת {{name}}',
+    close: 'סגירה',
+    openFailed: 'לא ניתן לפתוח את {{name}}',
+    openFailedBody:
+      'ייתכן שהקובץ כבר לא שמור עם השיחה, או שאין במחשב תוכנה שפותחת קבצים מהסוג הזה.',
     model: 'מודל ורמת מאמץ',
   },
   picker: {
@@ -488,6 +497,15 @@ export const en = {
     remove: 'Remove {{name}}',
     tooLarge: 'Too large to attach: {{names}}. A file of a message can be up to {{mb}} MB.',
     tooMany: 'A message takes up to {{max}} files. The rest were not attached.',
+    unsupported:
+      "Files of this kind can't be attached: {{names}}. A message takes pictures, PDFs, Word, PowerPoint and Excel files, and text files.",
+    drop: 'Drop here to attach to the message',
+    view: 'View {{name}}',
+    open: 'Open {{name}}',
+    close: 'Close',
+    openFailed: "Couldn't open {{name}}",
+    openFailedBody:
+      'The file may no longer be kept with the conversation, or no program on this computer opens files of this kind.',
     model: 'Model and effort',
   },
   picker: {

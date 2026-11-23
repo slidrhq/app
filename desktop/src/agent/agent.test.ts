@@ -210,6 +210,29 @@ describe('tauriAgent', () => {
     });
   });
 
+  // ADR-143: a file sent with a message is looked for with the open document too.
+  it('opens an attachment of the open workspace, and a file not sent yet from its bytes', async () => {
+    invoke.mockResolvedValue(undefined);
+    const client = tauriAgentFor(() => 'workspace-1');
+    await client.openAttachment?.('deck-1/deck', 'תדריך-2.pdf');
+    expect(invoke).toHaveBeenLastCalledWith('agent_open_attachment', {
+      thread: 'deck-1/deck',
+      name: 'תדריך-2.pdf',
+      workspaceId: 'workspace-1',
+    });
+    const bytes = new Uint8Array([1, 2, 3]);
+    await client.openFile?.({ name: 'תדריך.pdf', mime: 'application/pdf', bytes });
+    expect(invoke).toHaveBeenLastCalledWith('agent_open_file', bytes, {
+      headers: { 'x-file-name': encodeURIComponent('תדריך.pdf') },
+    });
+    // Without an open document there is the conversation's folder alone.
+    await tauriAgent.openAttachment?.('deck-1/deck', 'brief.pdf');
+    expect(invoke).toHaveBeenLastCalledWith('agent_open_attachment', {
+      thread: 'deck-1/deck',
+      name: 'brief.pdf',
+    });
+  });
+
   it('maps every call to its command', async () => {
     invoke.mockResolvedValue(undefined);
     await tauriAgent.harnesses();

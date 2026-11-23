@@ -8,6 +8,10 @@
 //! An agent may come as a package of the organization's library (ADR-130), installed into a folder
 //! of its own (`custom_agents.rs`): its program is then looked for in that folder first, and
 //! `%SLIDR_AGENT_DIR%` in its program, arguments and environment is the folder.
+//!
+//! [`AgentCli`] is how the app starts such a CLI, whatever for: this harness runs its turns, and
+//! the image provider of an agent the organization offers for images too runs its `slidr image`
+//! (`image_providers/custom_cli.rs`, ADR-144).
 
 use std::{
     collections::BTreeMap,
@@ -266,22 +270,72 @@ impl Default for Caps {
     }
 }
 
-/// An agent of the organization's own.
-pub struct CustomCliHarness {
+/// The CLI of an agent of the organization's own, as this machine starts it: its program, found
+/// where the registration says, and its arguments and environment, with its folder for one that
+/// comes as a package.
+#[derive(Clone)]
+pub(crate) struct AgentCli {
     agent: CustomAgent,
     /// The agents' folders, where an agent that comes as a package is installed (ADR-130).
     packages: Arc<CustomAgents>,
-    /// What its CLI said of itself when it was last probed.
-    described: Mutex<Option<Caps>>,
 }
 
-impl CustomCliHarness {
-    pub fn new(agent: CustomAgent, packages: Arc<CustomAgents>) -> Self {
-        Self {
-            agent,
-            packages,
-            described: Mutex::new(None),
+impl AgentCli {
+    /// The version of the protocol the app speaks, as a request names it.
+    pub(crate) const PROTOCOL: u64 = PROTOCOL;
+
+    pub(crate) fn new(agent: CustomAgent, packages: Arc<CustomAgents>) -> Self {
+        Self { agent, packages }
+    }
+
+    /// The agent as the organization registered it.
+    pub(crate) fn agent(&self) -> &CustomAgent {
+        &self.agent
+    }
+
+    /// Whether what its `slidr describe` answered is of a version of the protocol the app speaks.
+    pub(crate) fn speaks(described: &Value) -> bool {
+        described["protocol"]
+            .as_array()
+            .is_some_and(|versions| versions.iter().any(|v| v.as_u64() == Some(PROTOCOL)))
+    }
+
+    /// What the app says of it when it does not speak the app's version of the protocol.
+    pub(crate) fn unspoken(&self) -> String {
+        format!(
+            "{} does not speak version {PROTOCOL} of Slidr's agent protocol.",
+            self.agent.name
+        )
+    }
+
+    /// What `slidr describe` says the CLI is and can do (§5.1).
+    pub(crate) async fn describe(&self) -> Result<Value> {
+        self.ask("describe", SETUP_TIMEOUT).await
+    }
+
+    /// Whether `slidr status` says the CLI can work now (§5.2).
+    pub(crate) async fn status(&self) -> Result<Value> {
+        self.ask("status", SETUP_TIMEOUT).await
+    }
+
+    /// The message of a run of it that failed without saying why (§4).
+    pub(crate) fn failed(&self, status: &std::process::ExitStatus, stderr: &str) -> String {
+        failure(&self.agent.name, status, stderr)
+    }
+
+    /// A package installed is brought up to date with the library, in the background, once a run.
+    /// What runs until that is over runs what is installed.
+    pub(crate) fn keep_up_to_date(&self) {
+        if let Some(package) = self.agent.package() {
+            self.packages
+                .update(&self.agent.id, &self.agent.name, package);
         }
+    }
+
+    /// The CLI started on `subcommand`, as [`Self::command`] starts it; why not, when it is not
+    /// installed.
+    pub(crate) fn start(&self, subcommand: &str) -> Result<Command> {
+        Ok(self.command(&self.launch()?, subcommand))
     }
 
     /// The folder its package is installed in, when it comes as one.
@@ -436,6 +490,22 @@ impl CustomCliHarness {
             )
         })
     }
+}
+
+/// An agent of the organization's own.
+pub struct CustomCliHarness {
+    cli: AgentCli,
+    /// What its CLI said of itself when it was last probed.
+    described: Mutex<Option<Caps>>,
+}
+
+impl CustomCliHarness {
+    pub fn new(agent: CustomAgent, packages: Arc<CustomAgents>) -> Self {
+        Self {
+            cli: AgentCli::new(agent, packages),
+            described: Mutex::new(None),
+        }
+    }
 
     fn capabilities(&self) -> Caps {
         self.described
@@ -513,8 +583,8 @@ impl AgentHarness for CustomCliHarness {
     fn descriptor(&self) -> HarnessDescriptor {
         let caps = self.capabilities();
         HarnessDescriptor {
-            id: self.agent.id.clone(),
-            name: self.agent.name.clone(),
+            id: self.cli.agent.id.clone(),
+            name: self.cli.agent.name.clone(),
             capabilities: Capabilities {
                 streaming: caps.streaming,
                 // A turn is a process the app ends, and the next resumes (§5.1).
@@ -546,13 +616,10 @@ impl AgentHarness for CustomCliHarness {
             };
             make(state, None, None, Some(error.message))
         };
-        // A package installed is brought up to date with the library, in the background; this
-        // probe, and the turns until it is over, go by what is installed.
-        if let Some(package) = self.agent.package() {
-            self.packages
-                .update(&self.agent.id, &self.agent.name, package);
-        }
-        let description = match self.ask("describe", SETUP_TIMEOUT).await {
+        // This probe, and the turns until the package is brought up to date, go by what is
+        // installed.
+        self.cli.keep_up_to_date();
+        let description = match self.cli.describe().await {
             Ok(value) => serde_json::from_value::<Description>(value).unwrap_or_default(),
             Err(error) => return unavailable(error),
         };
@@ -562,10 +629,7 @@ impl AgentHarness for CustomCliHarness {
                 HarnessState::Unavailable,
                 version,
                 None,
-                Some(format!(
-                    "{} does not speak version {PROTOCOL} of Slidr's agent protocol.",
-                    self.agent.name
-                )),
+                Some(self.cli.unspoken()),
             );
         }
         let Some(agent) = description.agent else {
@@ -573,14 +637,14 @@ impl AgentHarness for CustomCliHarness {
                 HarnessState::Unavailable,
                 version,
                 None,
-                Some(format!("{} offers no agent.", self.agent.name)),
+                Some(format!("{} offers no agent.", self.cli.agent.name)),
             );
         };
         *self
             .described
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = Some(agent.capabilities);
-        let status = match self.ask("status", SETUP_TIMEOUT).await {
+        let status = match self.cli.status().await {
             Ok(status) => status,
             Err(error) => {
                 return make(
@@ -625,8 +689,7 @@ impl AgentHarness for CustomCliHarness {
             .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         Ok(Box::new(CustomSession {
             harness: Arc::new(Self {
-                agent: self.agent.clone(),
-                packages: Arc::clone(&self.packages),
+                cli: self.cli.clone(),
                 described: Mutex::new(Some(self.capabilities())),
             }),
             known: Arc::new(AtomicBool::new(config.resume.is_some())),
@@ -640,18 +703,20 @@ impl AgentHarness for CustomCliHarness {
 
     async fn models(&self) -> Option<Result<Vec<ModelOption>>> {
         Some(
-            self.ask("models", MODELS_TIMEOUT)
+            self.cli
+                .ask("models", MODELS_TIMEOUT)
                 .await
                 .map(|answer| parse_models(&answer)),
         )
     }
 
     async fn install(&self) -> Option<Result<()>> {
-        Some(match &self.agent.install {
+        Some(match &self.cli.agent.install {
             // From the organization's library, and from nowhere else (ADR-130).
             Some(Install::Package { package, .. }) => {
-                self.packages
-                    .install(&self.agent.id, &self.agent.name, package)
+                self.cli
+                    .packages
+                    .install(&self.cli.agent.id, &self.cli.agent.name, package)
                     .await
             }
             Some(install) => setup::install_package(install).await,
@@ -659,14 +724,14 @@ impl AgentHarness for CustomCliHarness {
                 AgentErrorKind::NotInstalled,
                 format!(
                     "{} is installed by your organization. Ask your administrator to install it on this computer.",
-                    self.agent.name
+                    self.cli.agent.name
                 ),
             )),
         })
     }
 
     async fn login(&self) -> Option<Result<()>> {
-        let launch = match self.launch() {
+        let launch = match self.cli.launch() {
             Ok(launch) => launch,
             Err(error) => return Some(Err(error)),
         };
@@ -677,9 +742,9 @@ impl AgentHarness for CustomCliHarness {
                 .iter()
                 .map(|script| script.to_string_lossy().into_owned()),
         );
-        start.extend(self.arguments());
+        start.extend(self.cli.arguments());
         start.extend(["slidr".into(), "login".into()]);
-        let mut env = self.environment();
+        let mut env = self.cli.environment();
         env.insert(PROTOCOL_ENV.into(), PROTOCOL.to_string());
         Some(setup::sign_in_terminal(&start, &env).await)
     }
@@ -811,7 +876,7 @@ impl Run {
     }
 
     async fn execute(&self, turn: UserTurn) -> Result<TurnOutcome> {
-        let launch = self.harness.launch()?;
+        let launch = self.harness.cli.launch()?;
         let mut retried = false;
         loop {
             match self.attempt(&launch, &turn).await? {
@@ -873,7 +938,7 @@ impl Run {
     }
 
     async fn attempt(&self, launch: &Launch, turn: &UserTurn) -> Result<Ended> {
-        let mut command = self.harness.command(launch, "turn");
+        let mut command = self.harness.cli.command(launch, "turn");
         command
             .current_dir(self.config.workdir.join(ATTACHMENTS))
             .stdin(Stdio::piped())
@@ -882,7 +947,7 @@ impl Run {
         if let Some(endpoint) = &self.config.tool_endpoint {
             command.env(TOKEN_ENV, &endpoint.token);
         }
-        let name = &self.harness.agent.name;
+        let name = &self.harness.cli.agent.name;
         let mut child = command.spawn().map_err(|error| match error.kind() {
             io::ErrorKind::NotFound => AgentError::new(
                 AgentErrorKind::NotInstalled,
@@ -1077,6 +1142,7 @@ mod tests {
                 ("FAKE_STATE".into(), state.into()),
             ]),
             install: None,
+            images: false,
         }
     }
 

@@ -103,6 +103,17 @@ function eventOf(step: ScriptStep): AgentEvent {
   return event as AgentEvent;
 }
 
+/** Opens a file in a tab of its own, as a page without Rust can (ADR-143). */
+function openInPage({ mime, bytes }: { mime?: string; bytes: Uint8Array }): void {
+  const url = URL.createObjectURL(
+    new Blob([bytes.slice()], { type: mime || 'application/octet-stream' }),
+  );
+  // Not `noopener`: a tab without its opener may not load the opener's blob.
+  window.open(url, '_blank');
+  // The tab has read it by then.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export function createScriptedAgent(
   scripts: Readonly<Record<string, Script>>,
   options: ScriptedAgentOptions = {},
@@ -110,6 +121,8 @@ export function createScriptedAgent(
   const speed = options.speed ?? 1;
   const names = Object.keys(scripts);
   const sessions = new Map<string, Session>();
+  /** The files attached to each conversation, by `<thread>/<name>`, for opening them. */
+  const attached = new Map<string, { mime?: string; bytes: Uint8Array }>();
   let handler: ToolHandler | null = null;
 
   const descriptor: HarnessDescriptor = {
@@ -254,7 +267,24 @@ export function createScriptedAgent(
     },
 
     // There is no session folder here: the file is taken, and its place is the one Rust gives.
-    attach: (_thread, file) => Promise.resolve(file.name),
+    attach: (thread, file) => {
+      attached.set(`${thread}/${file.name}`, file);
+      return Promise.resolve(file.name);
+    },
+
+    // A page has no program of the system to hand a file to: it opens it in a tab of its own.
+    openAttachment: (thread, name) => {
+      const file = attached.get(`${thread}/${name}`);
+      if (!file) {
+        return Promise.reject(new AgentError('invalid_input', `no attachment ${name}`));
+      }
+      openInPage(file);
+      return Promise.resolve();
+    },
+    openFile: (file) => {
+      openInPage(file);
+      return Promise.resolve();
+    },
 
     send(sessionId, turn) {
       const current = sessions.get(sessionId);
