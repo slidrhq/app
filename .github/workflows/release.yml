@@ -57,6 +57,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          # setup-node v5 caches the package manager's store by itself (packageManager in
+          # package.json): on this machine that packs pnpm's warm store after the job and uploads
+          # it, which held the job of 0.5.0 for minutes after the draft was made.
+          package-manager-cache: false
 
       - name: The tag names the version of the app
         run: |

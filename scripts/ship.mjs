@@ -114,9 +114,13 @@ async function main() {
       findRelease(tag) ?? fail(`The build of ${tag} succeeded, but no release of it is on GitHub`);
   }
 
-  if (release.isDraft) {
+  // No build runs now: the runner goes down, and the file comes back.
+  if (!dryRun) {
     stopRunner();
     putPnpmWorkspaceBack();
+  }
+
+  if (release.isDraft) {
     const installer = checkDraft(tag, version, release);
     if (dryRun) return note('A draft: a real run offers to install it and asks to publish it.');
     if (!(await publish(tag, version, installer))) return;
