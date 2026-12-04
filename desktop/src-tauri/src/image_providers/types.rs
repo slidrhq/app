@@ -159,10 +159,6 @@ pub struct GenerateRequest {
 pub struct EditRequest {
     pub source: PathBuf,
     /// Present only for a provider whose capabilities say `mask`.
-    #[allow(
-        dead_code,
-        reason = "read by a provider that edits inside a mask (WG12-T03)"
-    )]
     pub mask: Option<PathBuf>,
     pub instruction: String,
 }

@@ -84,6 +84,7 @@ pub fn run() {
             app.manage(Arc::clone(&harnesses));
             app.manage(tool_bridge::ToolBridge::new());
             let (images, stock) = manage_media(app, &root);
+            let settings = Arc::clone(&app.state::<Arc<settings::Settings>>());
             // The organization's agents that come as packages of its library, each installed into
             // a folder of its own on this machine (ADR-130).
             let packages = custom_agents::CustomAgents::new(
@@ -99,6 +100,15 @@ pub fn run() {
                     policy.is_none_or(system_settings::Policy::web_allowed),
                 );
                 images.set_offer(policy.map(|p| p.images.clone()).unwrap_or_default());
+                // Its own agents that it offers for images too make them (ADR-144); the agent an
+                // image provider offered runs on is set up for it, offered as an agent or not.
+                images.set_custom(image_providers::custom(policy, &packages, &settings));
+                let needed: Vec<String> = images
+                    .descriptors()
+                    .into_iter()
+                    .filter_map(|provider| provider.harness)
+                    .collect();
+                harnesses.support(harness::supporting(policy, &packages, &needed));
                 stock.set_offer(policy.map(|p| p.stock.clone()).unwrap_or_default());
             });
             system.start(library);
@@ -174,6 +184,8 @@ pub fn run() {
             templates::template_store_read_asset,
             templates::template_store_write_asset,
             harness::ipc::agent_attach,
+            harness::ipc::agent_open_attachment,
+            harness::ipc::agent_open_file,
             harness::ipc::agent_read_attachment,
             settings::ipc::settings_read,
             settings::ipc::settings_write,

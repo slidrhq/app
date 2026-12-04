@@ -2078,6 +2078,56 @@ describe('the files of a message (CHT-U05)', () => {
     });
     expect(thread.store.getState().busy).toBe(false);
   });
+
+  // ADR-143: the chat opens a file it shows, from where the conversation keeps it.
+  it('open from where they were stored, under the name they were stored as', async () => {
+    const opened: [string, string][] = [];
+    const written: string[] = [];
+    const { bus, thread } = setup(
+      { talk },
+      {
+        wrap: (client) => ({
+          ...client,
+          // Another file of the same name came first.
+          attach: () => Promise.resolve('brief-2.md'),
+          openAttachment: (key, name) => {
+            opened.push([key, name]);
+            return Promise.resolve();
+          },
+          openFile: (file) => {
+            written.push(file.name);
+            return Promise.resolve();
+          },
+        }),
+      },
+    );
+    await thread.send('Use this', { attachments: [doc] });
+    await settled(thread);
+    const [user] = thread.store.getState().entries;
+    const sent = user?.type === 'user' ? user.attachments : undefined;
+    expect(sent).toEqual([{ name: 'brief.md', kind: 'file', path: 'brief-2.md' }]);
+    await thread.open(sent![0]!);
+    // A message of an earlier version kept no path: its file is looked for by its name.
+    await thread.open({ name: 'old.pdf', kind: 'file' });
+    expect(opened).toEqual([
+      [`${bus.deck.id}/deck`, 'brief-2.md'],
+      [`${bus.deck.id}/deck`, 'old.pdf'],
+    ]);
+    // A file of the message being written is opened from its bytes.
+    await thread.open(doc);
+    expect(written).toEqual(['brief.md']);
+  });
+
+  it('cannot be opened where the client has no way to open them', async () => {
+    const { thread } = setup(
+      { talk },
+      { wrap: (client) => ({ ...client, openAttachment: undefined, openFile: undefined }) },
+    );
+    await expect(thread.open(doc)).rejects.toThrow('cannot be opened');
+    await expect(thread.open({ name: 'brief.md', kind: 'file' })).rejects.toThrow(
+      'cannot be opened',
+    );
+  });
 });
 
 describe('the conversations of a scope (CHT-U07)', () => {

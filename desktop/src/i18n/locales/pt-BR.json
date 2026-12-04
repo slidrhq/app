@@ -120,6 +120,13 @@
       "remove": "Remover {{name}}",
       "tooLarge": "Grande demais para anexar: {{names}}. Cada arquivo de uma mensagem pode ter até {{mb}} MB.",
       "tooMany": "Uma mensagem aceita até {{max}} arquivos. Os demais não foram anexados.",
+      "unsupported": "Não é possível anexar arquivos deste tipo: {{names}}. Uma mensagem aceita imagens, PDFs, arquivos do Word, PowerPoint e Excel, e arquivos de texto.",
+      "drop": "Solte aqui para anexar à mensagem",
+      "view": "Ver {{name}}",
+      "open": "Abrir {{name}}",
+      "close": "Fechar",
+      "openFailed": "Não foi possível abrir {{name}}",
+      "openFailedBody": "Talvez o arquivo não esteja mais salvo com a conversa, ou nenhum programa deste computador abra arquivos deste tipo.",
       "model": "Modelo e esforço"
     },
     "picker": {

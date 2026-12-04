@@ -118,6 +118,13 @@
       "remove": "移除 {{name}}",
       "tooLarge": "文件过大，无法附加：{{names}}。消息中的每个文件最大为 {{mb}} MB。",
       "tooMany": "每条消息最多可附加 {{max}} 个文件，其余文件未附加。",
+      "unsupported": "无法附加此类文件：{{names}}。消息可附加图片、PDF、Word、PowerPoint 和 Excel 文件以及文本文件。",
+      "drop": "拖放到此处以附加到消息",
+      "view": "查看 {{name}}",
+      "open": "打开 {{name}}",
+      "close": "关闭",
+      "openFailed": "无法打开 {{name}}",
+      "openFailedBody": "该文件可能已不再随对话保存，或者这台电脑上没有可打开此类文件的程序。",
       "model": "模型和推理强度"
     },
     "picker": {

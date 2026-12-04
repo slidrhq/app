@@ -118,6 +118,13 @@
       "remove": "Xóa {{name}}",
       "tooLarge": "Quá lớn để đính kèm: {{names}}. Mỗi tệp trong tin nhắn có dung lượng tối đa {{mb}} MB.",
       "tooMany": "Mỗi tin nhắn chỉ nhận tối đa {{max}} tệp. Các tệp còn lại chưa được đính kèm.",
+      "unsupported": "Không thể đính kèm tệp thuộc loại này: {{names}}. Tin nhắn nhận hình ảnh, PDF, tệp Word, PowerPoint và Excel, cùng tệp văn bản.",
+      "drop": "Thả vào đây để đính kèm vào tin nhắn",
+      "view": "Xem {{name}}",
+      "open": "Mở {{name}}",
+      "close": "Đóng",
+      "openFailed": "Không thể mở {{name}}",
+      "openFailedBody": "Có thể tệp không còn được lưu cùng cuộc trò chuyện, hoặc máy tính này không có chương trình nào mở được loại tệp này.",
       "model": "Mô hình và mức nỗ lực"
     },
     "picker": {

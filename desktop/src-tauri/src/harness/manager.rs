@@ -71,6 +71,10 @@ pub struct HarnessManager {
     /// What the app offers: the built-in harnesses and the organization's own agents, as its
     /// system settings say once they are read (ADR-117).
     harnesses: RwLock<Vec<Arc<dyn AgentHarness>>>,
+    /// The harnesses whose CLI an image provider the organization offers runs, which it does not
+    /// offer as agents (ADR-144): set up for that provider (probed, connected, installed, signed
+    /// in), and never listed or started.
+    supporting: RwLock<Vec<Arc<dyn AgentHarness>>>,
     /// The organization's settings let the agent search and read the web.
     web_allowed: AtomicBool,
     /// Session folders live under `<root>/<thread key>/`.
@@ -104,6 +108,7 @@ impl HarnessManager {
         Self {
             diagnostics: Arc::new(Diagnostics::new(root.clone())),
             harnesses: RwLock::new(harnesses),
+            supporting: RwLock::new(Vec::new()),
             web_allowed: AtomicBool::new(true),
             root,
             sessions: Mutex::new(HashMap::new()),
@@ -140,6 +145,16 @@ impl HarnessManager {
             .write()
             .unwrap_or_else(PoisonError::into_inner) = harnesses;
         self.web_allowed.store(web_allowed, Ordering::SeqCst);
+    }
+
+    /// Sets up `harnesses` from now on, which the organization does not offer as agents, for the
+    /// image providers that run their CLIs (ADR-144): they are not listed, and no session starts
+    /// on them.
+    pub fn support(&self, harnesses: Vec<Arc<dyn AgentHarness>>) {
+        *self
+            .supporting
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = harnesses;
     }
 
     /// Where the agent of `thread` reads files from. An HTML import puts the file being
@@ -200,6 +215,12 @@ impl HarnessManager {
         })
     }
 
+    /// The file of attachment `name` of `thread`, when the conversation's folder has it: a file
+    /// directly in that folder, whatever the name says (ADR-143).
+    pub fn attachment_file(&self, thread: &str, name: &str) -> Result<Option<PathBuf>> {
+        Ok(file_in(&self.attachments_dir(thread)?, name))
+    }
+
     /// Makes attachments from the open document available to a session after reopening it.
     pub fn restore_attachments(&self, thread: &str, source: &Path) -> Result<()> {
         let target = self.attachments_dir(thread)?;
@@ -227,18 +248,18 @@ impl HarnessManager {
 
     /// Checks one harness (AGT-03).
     pub async fn probe(&self, harness_id: &str) -> Result<HarnessStatus> {
-        Ok(self.harness(harness_id)?.probe().await)
+        Ok(self.set_up(harness_id)?.probe().await)
     }
 
     pub async fn connect(&self, harness_id: &str) -> Result<super::HarnessConnection> {
-        let harness = self.harness(harness_id)?;
+        let harness = self.set_up(harness_id)?;
         Ok(super::setup::connect(harness.as_ref()).await)
     }
 
     /// Installs the CLI of `harness_id`, once the user approved: as the harness knows how, or as
     /// setup does for the built-in ones.
     pub async fn install(&self, harness_id: &str) -> Result<()> {
-        match self.harness(harness_id)?.install().await {
+        match self.set_up(harness_id)?.install().await {
             Some(result) => result,
             None => super::setup::install(harness_id).await,
         }
@@ -246,7 +267,7 @@ impl HarnessManager {
 
     /// Opens the sign-in of the CLI of `harness_id`.
     pub async fn login(&self, harness_id: &str) -> Result<()> {
-        match self.harness(harness_id)?.login().await {
+        match self.set_up(harness_id)?.login().await {
             Some(result) => result,
             None => super::setup::login(harness_id).await,
         }
@@ -488,17 +509,26 @@ impl HarnessManager {
         Ok(session.as_ref().and_then(|s| s.native_session_id()))
     }
 
+    /// The harness `id` names that sessions start on: one offered.
     fn harness(&self, id: &str) -> Result<Arc<dyn AgentHarness>> {
         self.offered()
             .iter()
             .find(|h| h.descriptor().id == id)
             .cloned()
-            .ok_or_else(|| {
-                AgentError::new(
-                    AgentErrorKind::UnknownHarness,
-                    format!("unknown harness: {id}"),
-                )
-            })
+            .ok_or_else(|| unknown_harness(id))
+    }
+
+    /// The harness `id` names that is set up: one offered, or one an image provider runs.
+    fn set_up(&self, id: &str) -> Result<Arc<dyn AgentHarness>> {
+        self.harness(id).or_else(|_| {
+            self.supporting
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .iter()
+                .find(|h| h.descriptor().id == id)
+                .cloned()
+                .ok_or_else(|| unknown_harness(id))
+        })
     }
 
     fn slot(&self, id: &str) -> Result<Arc<Slot>> {
@@ -521,6 +551,13 @@ fn record_event(log: &Diagnostics, session: &str, event: &AgentEvent) {
     if let Ok(data) = serde_json::to_value(event) {
         log.record(session, "event", data);
     }
+}
+
+fn unknown_harness(id: &str) -> AgentError {
+    AgentError::new(
+        AgentErrorKind::UnknownHarness,
+        format!("unknown harness: {id}"),
+    )
 }
 
 fn unknown_session(id: &str) -> AgentError {
@@ -601,9 +638,20 @@ fn sweep_threads(root: &Path, keep: &Path) -> usize {
     removed
 }
 
+/// The file `name` names in `dir`, by its name as an attachment is stored (`attachment_name`):
+/// only a file directly in `dir`, found through no link that leads out of it. `None` when there
+/// is none.
+pub(super) fn file_in(dir: &Path, name: &str) -> Option<PathBuf> {
+    let path = dir.join(attachment_name(name));
+    let canonical_dir = std::fs::canonicalize(dir).ok()?;
+    let canonical_file = std::fs::canonicalize(&path).ok()?;
+    (canonical_file.parent() == Some(canonical_dir.as_path()) && canonical_file.is_file())
+        .then_some(path)
+}
+
 /// A file name for an attachment: the name the user's file had, with whatever could leave the
 /// folder or confuse a shell replaced. Letters of any script stay, so a Hebrew name is kept.
-fn attachment_name(name: &str) -> String {
+pub(super) fn attachment_name(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let mut clean: String = base
         .chars()
@@ -812,6 +860,98 @@ mod tests {
 
     fn config() -> SessionConfig {
         SessionConfig::new(Scope::Deck, "You build slides.", PathBuf::new())
+    }
+
+    /// An agent whose CLI makes images, which the organization does not offer as an agent.
+    struct Painter;
+
+    #[async_trait::async_trait]
+    impl AgentHarness for Painter {
+        fn descriptor(&self) -> HarnessDescriptor {
+            HarnessDescriptor {
+                id: "painter".into(),
+                name: "Painter".into(),
+                capabilities: crate::harness::Capabilities {
+                    streaming: false,
+                    resume: true,
+                    interrupt: true,
+                    image_input: false,
+                    tool_endpoint: true,
+                    thinking: false,
+                },
+                models: Vec::new(),
+                default_model: None,
+                effort_levels: Vec::new(),
+            }
+        }
+
+        async fn probe(&self) -> HarnessStatus {
+            HarnessStatus {
+                state: crate::harness::HarnessState::Ready,
+                version: Some("1.0".into()),
+                account: None,
+                detail: None,
+            }
+        }
+
+        async fn start(
+            &self,
+            _config: SessionConfig,
+            _sink: crate::harness::EventSink,
+        ) -> Result<Box<dyn AgentSession>> {
+            Err(AgentError::internal(
+                "a session started on an agent set up for images",
+            ))
+        }
+
+        async fn install(&self) -> Option<Result<()>> {
+            Some(Ok(()))
+        }
+
+        async fn login(&self) -> Option<Result<()>> {
+            Some(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_set_up_for_images_alone_is_not_offered_as_one() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let manager = manager(root.path())?;
+        let unknown = |result: Result<()>| result.err().map(|error| error.kind);
+        assert_eq!(
+            unknown(manager.install("painter").await),
+            Some(AgentErrorKind::UnknownHarness)
+        );
+        manager.support(vec![Arc::new(Painter)]);
+        // Its CLI is set up as any agent's is.
+        assert_eq!(
+            manager.probe("painter").await?.state,
+            crate::harness::HarnessState::Ready
+        );
+        manager.install("painter").await?;
+        manager.login("painter").await?;
+        assert_eq!(manager.connect("painter").await?.harness.id, "painter");
+        // It is not listed, and no session starts on it.
+        assert!(
+            manager
+                .descriptors()
+                .iter()
+                .all(|descriptor| descriptor.id != "painter")
+        );
+        let started = manager
+            .start("painter", "deck1/thread1", config(), |_| {})
+            .await;
+        assert_eq!(
+            started.err().map(|error| error.kind),
+            Some(AgentErrorKind::UnknownHarness)
+        );
+        // Settings read again that need it no more take it away.
+        manager.support(Vec::new());
+        assert_eq!(
+            unknown(manager.login("painter").await),
+            Some(AgentErrorKind::UnknownHarness)
+        );
+        Ok(())
     }
 
     async fn start(
@@ -1212,6 +1352,39 @@ mod tests {
                 .read_attachment("deck1/other", "brief.txt", 0)
                 .is_err()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn an_attachment_is_found_to_open_only_in_its_own_conversation() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let manager = manager(root.path())?;
+        let stored = manager.attach("deck1/thread1", "תדריך: גרסה 2.docx", b"docx")?;
+        let found = manager.attachment_file("deck1/thread1", &stored)?;
+        assert_eq!(
+            found.map(std::fs::read).transpose()?,
+            Some(b"docx".to_vec())
+        );
+        // The name the user's file had finds the file it was stored as.
+        assert!(
+            manager
+                .attachment_file("deck1/thread1", "תדריך: גרסה 2.docx")?
+                .is_some()
+        );
+        // Another conversation, a name that is not there, and one that climbs out find nothing.
+        assert!(manager.attachment_file("deck1/other", &stored)?.is_none());
+        assert!(
+            manager
+                .attachment_file("deck1/thread1", "nothing.pdf")?
+                .is_none()
+        );
+        std::fs::write(root.path().join("deck1").join("secret.txt"), b"x")?;
+        assert!(
+            manager
+                .attachment_file("deck1/thread1", "../secret.txt")?
+                .is_none()
+        );
+        assert!(manager.attachment_file("../deck1", "secret.txt").is_err());
         Ok(())
     }
 

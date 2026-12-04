@@ -15,6 +15,7 @@ mod diagnostics;
 pub mod ipc;
 mod manager;
 mod mock;
+mod opening;
 mod registry;
 pub(crate) mod setup;
 mod transcript;
@@ -26,7 +27,8 @@ use async_trait::async_trait;
 
 pub use diagnostics::DiagnosticsView;
 pub use manager::{ATTACHMENTS, HarnessManager};
-pub use registry::{builtin, offered};
+pub(crate) use registry::AgentCli;
+pub use registry::{builtin, offered, supporting};
 #[allow(unused_imports)]
 // The whole contract is public, whether or not this crate uses each part.
 pub use types::{

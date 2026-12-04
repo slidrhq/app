@@ -120,6 +120,13 @@
       "remove": "Retirer {{name}}",
       "tooLarge": "Trop volumineux pour être joint : {{names}}. Un fichier joint à un message ne doit pas dépasser {{mb}} Mo.",
       "tooMany": "Un message peut contenir jusqu’à {{max}} fichiers. Les autres n’ont pas été joints.",
+      "unsupported": "Impossible de joindre des fichiers de ce type : {{names}}. Un message accepte les images, les PDF, les fichiers Word, PowerPoint et Excel, et les fichiers texte.",
+      "drop": "Déposez ici pour joindre au message",
+      "view": "Voir {{name}}",
+      "open": "Ouvrir {{name}}",
+      "close": "Fermer",
+      "openFailed": "Impossible d’ouvrir {{name}}",
+      "openFailedBody": "Le fichier n’est peut-être plus enregistré avec la conversation, ou aucun programme de cet ordinateur n’ouvre les fichiers de ce type.",
       "model": "Modèle et niveau d’effort"
     },
     "picker": {

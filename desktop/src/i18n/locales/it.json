@@ -120,6 +120,13 @@
       "remove": "Rimuovi {{name}}",
       "tooLarge": "Troppo grandi da allegare: {{names}}. Ogni file di un messaggio può arrivare a {{mb}} MB.",
       "tooMany": "Un messaggio può contenere fino a {{max}} file. Gli altri non sono stati allegati.",
+      "unsupported": "Non è possibile allegare file di questo tipo: {{names}}. Un messaggio accetta immagini, PDF, file Word, PowerPoint ed Excel e file di testo.",
+      "drop": "Rilascia qui per allegare al messaggio",
+      "view": "Visualizza {{name}}",
+      "open": "Apri {{name}}",
+      "close": "Chiudi",
+      "openFailed": "Impossibile aprire {{name}}",
+      "openFailedBody": "Il file potrebbe non essere più salvato con la conversazione, oppure su questo computer non c'è un programma che apre file di questo tipo.",
       "model": "Modello e impegno"
     },
     "picker": {

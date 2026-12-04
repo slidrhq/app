@@ -195,7 +195,14 @@ export interface AgentClient {
    * where its file-reading tool reads it (CHT-U05). Returns the file's path relative to the
    * session's working directory.
    */
-  attach(thread: string, file: { name: string; bytes: Uint8Array }): Promise<string>;
+  attach(thread: string, file: { name: string; mime?: string; bytes: Uint8Array }): Promise<string>;
+  /**
+   * Opens attachment `name` of the conversation `thread` (the path `attach` returned) in the
+   * program the system opens its kind with, from a copy (ADR-143).
+   */
+  openAttachment?(thread: string, name: string): Promise<void>;
+  /** Opens a file not sent yet, of the message being written, as `openAttachment` does. */
+  openFile?(file: { name: string; mime: string; bytes: Uint8Array }): Promise<void>;
   /** Reads a bounded UTF-8 chunk of an attachment in this conversation. */
   readAttachment?(
     thread: string,

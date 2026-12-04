@@ -15,6 +15,10 @@ mod custom_cli;
 #[path = "one_shot.rs"]
 pub(super) mod one_shot;
 
+/// How the CLI of an agent of the organization's own is started, for what else runs it: its
+/// image provider (ADR-144).
+pub(crate) use custom_cli::AgentCli;
+
 /// Set to offer the scripted mock harness in a release build (end-to-end tests).
 const MOCK_ENV: &str = "SLIDR_AGENT_MOCK";
 
@@ -41,21 +45,51 @@ pub fn offered(
     policy: Option<&Policy>,
     packages: &Arc<CustomAgents>,
 ) -> Vec<Arc<dyn AgentHarness>> {
-    let mut harnesses = builtin();
+    let harnesses = every(policy, packages);
     let Some(policy) = policy else {
         return harnesses;
     };
-    harnesses.extend(policy.agents.custom.iter().map(|agent| {
-        Arc::new(custom_cli::CustomCliHarness::new(
-            agent.clone(),
-            Arc::clone(packages),
-        )) as Arc<dyn AgentHarness>
-    }));
     policy.agents.offer.arrange(
         harnesses,
         |harness| harness.descriptor().id,
         |harness| harness.descriptor().id == "mock",
     )
+}
+
+/// The harnesses whose CLI an image provider offered runs (`needed`, by their ids) that the
+/// organization does not offer as agents (ADR-144): set up for that provider, its CLI installed
+/// and signed in, and offered for nothing else. An agent of its own may be offered for images
+/// alone.
+pub fn supporting(
+    policy: Option<&Policy>,
+    packages: &Arc<CustomAgents>,
+    needed: &[String],
+) -> Vec<Arc<dyn AgentHarness>> {
+    let offered: Vec<String> = offered(policy, packages)
+        .iter()
+        .map(|harness| harness.descriptor().id)
+        .collect();
+    every(policy, packages)
+        .into_iter()
+        .filter(|harness| {
+            let id = harness.descriptor().id;
+            needed.contains(&id) && !offered.contains(&id)
+        })
+        .collect()
+}
+
+/// The built-in harnesses, and after them the organization's own agents, whatever it offers.
+fn every(policy: Option<&Policy>, packages: &Arc<CustomAgents>) -> Vec<Arc<dyn AgentHarness>> {
+    let mut harnesses = builtin();
+    harnesses.extend(policy.into_iter().flat_map(|policy| {
+        policy.agents.custom.iter().map(|agent| {
+            Arc::new(custom_cli::CustomCliHarness::new(
+                agent.clone(),
+                Arc::clone(packages),
+            )) as Arc<dyn AgentHarness>
+        })
+    }));
+    harnesses
 }
 
 #[cfg(test)]
@@ -117,5 +151,34 @@ mod tests {
             ids(&offered(every.as_ref())).last().map(String::as_str),
             Some("acme")
         );
+    }
+
+    #[test]
+    fn an_agent_offered_for_images_alone_is_set_up_for_them() {
+        let packages = CustomAgents::new(std::path::PathBuf::new(), None);
+        let policy = Policy::parse(&json!({
+            "version": 1,
+            "agents": {
+                "offered": ["claude-code"],
+                "custom": [
+                    { "id": "acme", "name": "Acme", "command": "acme.exe", "images": true },
+                    { "id": "chat", "name": "Chat", "command": "chat.exe" }
+                ]
+            }
+        }));
+        let needed = [
+            "acme".to_owned(),
+            "codex-cli".to_owned(),
+            "claude-code".to_owned(),
+        ];
+        // Those an image provider runs and that are not offered as agents: not Claude, which is.
+        assert_eq!(
+            ids(&supporting(policy.as_ref(), &packages, &needed)),
+            ["codex-cli", "acme"]
+        );
+        // None is needed: none is set up besides the agents.
+        assert!(supporting(policy.as_ref(), &packages, &[]).is_empty());
+        // Without settings every one is offered as an agent already.
+        assert!(supporting(None, &packages, &needed).is_empty());
     }
 }

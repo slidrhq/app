@@ -118,6 +118,13 @@
       "remove": "Hapus {{name}}",
       "tooLarge": "Terlalu besar untuk dilampirkan: {{names}}. Ukuran file dalam pesan maksimal {{mb}} MB.",
       "tooMany": "Satu pesan dapat memuat maksimal {{max}} file. Sisanya tidak dilampirkan.",
+      "unsupported": "File jenis ini tidak dapat dilampirkan: {{names}}. Pesan dapat memuat gambar, PDF, file Word, PowerPoint, dan Excel, serta file teks.",
+      "drop": "Lepaskan di sini untuk melampirkan ke pesan",
+      "view": "Lihat {{name}}",
+      "open": "Buka {{name}}",
+      "close": "Tutup",
+      "openFailed": "Tidak dapat membuka {{name}}",
+      "openFailedBody": "Mungkin file sudah tidak tersimpan bersama percakapan, atau tidak ada program di komputer ini yang dapat membuka file jenis ini.",
       "model": "Model dan upaya"
     },
     "picker": {

@@ -141,7 +141,8 @@ export function useImageProviders() {
   };
 
   // A provider that runs on an agent CLI is installed and signed in through that harness's setup,
-  // the one the agent settings use; then it is asked again.
+  // the one the agent settings use; then it is asked again. The list is read again too: the CLI
+  // of an organization's agent says what it can do of images once it is there (ADR-144).
   const setUp = async (provider: ImageProviderDescriptor, action: 'install' | 'login') => {
     const harness = provider.harness;
     if (!harness) return;
@@ -149,7 +150,8 @@ export function useImageProviders() {
     await agent.setup.run(harness, action);
     const failed = agent.setup.store.getState()[harness]?.error;
     setSetupErrors((all) => ({ ...all, [provider.id]: failed }));
-    setProbes((count) => count + 1);
+    // A new list asks every provider again; without one, they are asked again as they are.
+    await client.providers().then(setProviders, () => setProbes((count) => count + 1));
   };
 
   /** Whether the provider is the one chosen now. */

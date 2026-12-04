@@ -118,6 +118,13 @@
       "remove": "{{name}} 제거",
       "tooLarge": "첨부하기에 너무 큼: {{names}}. 메시지에 첨부할 수 있는 파일은 최대 {{mb}}MB입니다.",
       "tooMany": "메시지에는 파일을 최대 {{max}}개까지 첨부할 수 있습니다. 나머지는 첨부되지 않았습니다.",
+      "unsupported": "이 형식의 파일은 첨부할 수 없습니다: {{names}}. 이미지, PDF, Word·PowerPoint·Excel 파일, 텍스트 파일을 첨부할 수 있습니다.",
+      "drop": "여기에 놓아 메시지에 첨부",
+      "view": "{{name}} 보기",
+      "open": "{{name}} 열기",
+      "close": "닫기",
+      "openFailed": "{{name}}을(를) 열 수 없습니다",
+      "openFailedBody": "파일이 더 이상 대화와 함께 저장되어 있지 않거나, 이 컴퓨터에 이 형식의 파일을 여는 프로그램이 없을 수 있습니다.",
       "model": "모델 및 추론 수준"
     },
     "picker": {

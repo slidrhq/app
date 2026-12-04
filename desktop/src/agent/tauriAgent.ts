@@ -69,6 +69,15 @@ export function tauriAgentFor(workspaceId: () => string | null): AgentClient {
         },
       });
     },
+    openAttachment: async (thread, name) => {
+      const id = workspaceId();
+      await call('agent_open_attachment', { thread, name, ...(id ? { workspaceId: id } : {}) });
+    },
+    openFile: async (file) => {
+      await call('agent_open_file', file.bytes, {
+        headers: { 'x-file-name': encodeURIComponent(file.name) },
+      });
+    },
     readAttachment: (thread, name, offset) =>
       call('agent_read_attachment', { thread, name, offset }),
     send: async (sessionId, turn) => {

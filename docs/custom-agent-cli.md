@@ -1,6 +1,6 @@
 # Custom agent CLI — the integration contract
 
-Status: Proposal, 2026-10-26. The agent half is implemented on 2026-10-27 for the agents an organization's system settings name ([ADR-117](adr/ADR-117-system-settings-from-the-library.md); `harness/custom_cli.rs`); "Add a CLI…" in Settings and the image half (§7) are not. Builds on the harness contract ([ADR-010](adr/ADR-010-agent-harness.md), [ADR-096](adr/ADR-096-gemini-and-grok-harnesses.md)), the tool bridge ([ADR-022](adr/ADR-022-mcp-bridge.md)) and the image providers ([ADR-004](adr/ADR-004-image-provider.md), [ADR-025](adr/ADR-025-image-providers.md), [ADR-051](adr/ADR-051-media-and-settings.md), [ADR-097](adr/ADR-097-images-made-while-the-agent-goes-on.md)).
+Status: Proposal, 2026-10-26. The agent half is implemented on 2026-10-27 for the agents an organization's system settings name ([ADR-117](adr/ADR-117-system-settings-from-the-library.md); `harness/custom_cli.rs`), and the image half (§7) on 2026-11-23 for those of them the settings offer for images too ([ADR-144](adr/ADR-144-images-from-the-organizations-own-agents.md); `image_providers/custom_cli.rs`); "Add a CLI…" in Settings is not. Builds on the harness contract ([ADR-010](adr/ADR-010-agent-harness.md), [ADR-096](adr/ADR-096-gemini-and-grok-harnesses.md)), the tool bridge ([ADR-022](adr/ADR-022-mcp-bridge.md)) and the image providers ([ADR-004](adr/ADR-004-image-provider.md), [ADR-025](adr/ADR-025-image-providers.md), [ADR-051](adr/ADR-051-media-and-settings.md), [ADR-097](adr/ADR-097-images-made-while-the-agent-goes-on.md)).
 
 ## 1. Purpose
 
@@ -64,6 +64,7 @@ Everything else — the name, the version, what the CLI can do — the CLI says 
 | `glyph` | Optional, 1–2 characters on its mark. |
 | `tone` | Optional: `orange`, `green`, `blue`, `violet`, `teal`, `pink` or `rose`. Violet by default. |
 | `command` | An absolute path, which `%NAME%` of the environment may begin, or a program's name, looked for where the app finds the CLIs it installs (npm's package is started as Node.js on its `bin` script). For an agent that comes as a package, also a path within it (`bin\acme.exe`), and a name is looked for in it first. |
+| `images` | Optional, `true`: the app offers it among the image providers too (§7, ADR-144). Without it, the app runs no `slidr image` of it, whatever `describe` says. |
 | `install` | Optional: `{ "winget": "<id>", "source"?: "<source>" }` or `{ "npm": "<package>" }`, run once the user approves, as for the built-in CLIs; or `{ "package": "system/agents/<id>.zip", "sha256", "size" }`, a .zip of the library that the app downloads from it alone and unpacks into `custom_agents/<id>/` of its local data ([ADR-130](adr/ADR-130-custom-agents-as-packages-of-the-library.md)). Without it the organization installs the CLI, and the app says to ask the administrator. |
 
 For an agent that comes as a package, `%SLIDR_AGENT_DIR%` in `command`, `args` and the values of `env` is its folder, and the app sets `SLIDR_AGENT_DIR` in its environment too (§4); the registration may not.
@@ -137,7 +138,7 @@ What the CLI is and can do. Answers within 15 seconds, without the network. The 
 | `agent.capabilities.imageInput` | bool | A turn may carry pictures (`images`). False: the chat hides attaching them. | `Capabilities.image_input` |
 | `agent.capabilities.thinking` | bool | Reasoning arrives as `thinking_delta`. | `Capabilities.thinking` |
 | `agent.builtinTools` | string[] | Which of `web_search`, `web_fetch`, `file_read` the CLI has (§6.4). Without `file_read` the app adds its own `attachment_read` tool, as it does for Codex, Copilot, Gemini and Grok. | `ATTACHMENT_HARNESSES` in `agentService.ts` |
-| `images` | object or null | Present: the CLI is offered as an image provider (§7). | `ProviderDescriptor` |
+| `images` | object or null | Present: the CLI makes images (§7). As implemented, it is offered for them when its registration says `images: true` too; null then, it is shown as one that offers no images. | `ProviderDescriptor` |
 | `images.edit` | `none` \| `regenerate` \| `exact` | What `image` does with `operation: "edit"` (§7.4). | `Capabilities.edit` |
 | `images.mask` | bool | An edit can be confined to a mask. Only with `exact`. | `Capabilities.mask` |
 | `images.quality` | bool | The CLI reads `quality` (Settings → Images). | `Capabilities.quality` |
@@ -310,6 +311,8 @@ The agent never runs the CLI for an image. It calls the Deck API — `image_gene
 
 An image run is independent of any turn. It runs while a turn of the same CLI runs, and may outlive it. The CLI's `ProviderDescriptor.harness` is its own `id`, so Settings → Images offers its sign-in through the agent's entry, as it does for Codex.
 
+**As implemented (ADR-144)**, the provider is offered for an agent whose registration says `images: true`, from the start and before its CLI is installed, so that Settings → Images and the chat can offer to install it and sign it in. What it can do of images is what `describe` says, asked before the provider is first listed or used, again so while the CLI is not installed, and at each probe; until then it is taken to edit nothing, one image at a time. A CLI that describes `images: null` is shown as one that offers no images, and is not run for one.
+
 ### 7.2 The request (standard input)
 
 The working directory is an empty temporary folder of its own, `outputDir`. The app removes it once the image is read, however the run ended.
@@ -432,6 +435,6 @@ The outline of the work, for when this is taken up; an ADR records it then.
 - **Settings** (`src-tauri/src/settings`): the `agents.custom` section, checked on write (§3).
 - **Harness** (`harness/custom_cli.rs`): one `AgentHarness` for every registered CLI, built on `one_shot.rs`'s process handling — a process per turn, stopped by ending it, the `session_exists` retry — with events taken one to one. `registry::builtin` appends one per registered CLI that `describe`s an `agent`.
 - **Setup** (`harness/setup.rs`): `connect` runs `slidr models`; `login` opens a terminal on `slidr login`; `install` is not offered.
-- **Image provider** (`image_providers/custom_cli.rs`): one `ImageProvider` for every registered CLI that `describe`s `images`, with `harness` set to its id; appended by `image_providers::registry::builtin`.
+- **Image provider** (`image_providers/custom_cli.rs`): one `ImageProvider` for every registered CLI that `describe`s `images`, with `harness` set to its id; appended by `image_providers::registry::builtin`. As implemented (ADR-144): for every agent the system settings offer for images (`images: true`), by `image_providers::registry::custom`, given to the image service with the settings.
 - **Webview**: Settings → Agent gets "Add a CLI…" (a file picker, then `describe`, showing the name and version or why it was refused); `harnessLook.ts` takes the `glyph`; `attachment_read` follows `builtinTools` instead of the fixed `ATTACHMENT_HARNESSES`.
 - **Tests**: a Node.js stand-in CLI that speaks this protocol and replays recorded turns, its fixtures beside `harness/fixtures/contract.json`, and `e2e/harness-setup.spec.ts` extended with adding one, looked at in Hebrew and English.

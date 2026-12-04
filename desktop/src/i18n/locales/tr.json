@@ -119,6 +119,13 @@
       "remove": "Kaldır: {{name}}",
       "tooLarge": "Eklemek için çok büyük: {{names}}. Bir mesajdaki dosya en fazla {{mb}} MB olabilir.",
       "tooMany": "Bir mesaja en fazla {{max}} dosya eklenebilir. Kalanlar eklenmedi.",
+      "unsupported": "Bu türde dosyalar eklenemez: {{names}}. Bir mesaja resimler, PDF'ler, Word, PowerPoint ve Excel dosyaları ile metin dosyaları eklenebilir.",
+      "drop": "Mesaja eklemek için buraya bırakın",
+      "view": "{{name}} dosyasını görüntüle",
+      "open": "{{name}} dosyasını aç",
+      "close": "Kapat",
+      "openFailed": "{{name}} açılamadı",
+      "openFailedBody": "Dosya artık sohbetle birlikte saklanmıyor olabilir ya da bu bilgisayarda bu türdeki dosyaları açan bir program yok.",
       "model": "Model ve çaba"
     },
     "picker": {
