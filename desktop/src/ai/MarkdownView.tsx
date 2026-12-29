@@ -1,6 +1,7 @@
 import { memo, useMemo, type ReactNode } from 'react';
 import { cx } from '@slidr/ui';
 import { isWebAddress } from '../shell';
+import { TextWithSlides } from './SlideRef';
 import { parseMarkdown, type Block, type Inline } from './markdown';
 
 /*
@@ -17,7 +18,7 @@ function inline(nodes: readonly Inline[]): ReactNode {
   return nodes.map((node, i) => {
     switch (node.type) {
       case 'text':
-        return node.text;
+        return <TextWithSlides key={i} text={node.text} />;
       case 'break':
         return <br key={i} />;
       case 'code':

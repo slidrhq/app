@@ -64,8 +64,9 @@ test('imports a file: plan, approval, slides, report, and the chat goes on', asy
   expect(await page.evaluate(() => window.slidr!.bus.deck.meta.title)).toBe(
     'גינה קהילתית ברחוב הדקל',
   );
-  // The chips say what was done in plain words.
-  await expect(page.getByTestId('tool-chip').filter({ hasText: 'לכידת שקפים' })).toHaveCount(1);
+  await expect(
+    page.locator('[data-testid="chat-assistant"][data-tools*="import_capture:ok"]'),
+  ).toHaveCount(1);
 
   // The report stands folded at the end of the conversation, built from the app's record of
   // each slide.

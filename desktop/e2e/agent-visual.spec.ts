@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { chips, input, openChat, say, turns } from './agent-helpers';
+import { input, openChat, say, turns } from './agent-helpers';
 
 /*
  * Screenshots of the deck tool's chat for the design gate (PLAN 1.2): both themes, both
@@ -44,8 +44,7 @@ for (const theme of themes) {
       test(`the design check ${name}`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await openChat(page, { script: 'gate-stuck', lang, theme });
-        const turn = await say(page, 'צור שקף פתיחה');
-        await turn.getByTestId('gate-line').first().getByRole('button').first().click();
+        await say(page, 'צור שקף פתיחה');
         await settle(page);
         await page.screenshot({ path: out(`gate-${name}`) });
       });
@@ -86,12 +85,11 @@ test.describe('chat states', () => {
     await page.screenshot({ path: out('state-errors-dark-rtl-1366') });
   });
 
-  test('a chip unfolded and the undo question, Hebrew light', async ({ page }) => {
+  test('what a turn did and the undo question, Hebrew light', async ({ page }) => {
     await openChat(page, { script: 'deck-build' });
     await say(page, 'צור שקף פתיחה');
-    await chips(page).first().getByRole('button', { name: 'פרטים' }).click();
     await settle(page);
-    await page.screenshot({ path: out('state-chip-details-light-rtl') });
+    await page.screenshot({ path: out('state-turn-did-light-rtl') });
     await page.evaluate(() => {
       const { bus } = window.slidr!;
       bus.dispatch({ type: 'slide.update', slideId: bus.deck.slides[1]!.id, patch: { name: 'x' } });

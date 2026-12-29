@@ -19,7 +19,7 @@ import {
 import { Chat } from './Chat';
 import { en, he } from './messages';
 import { aiOf } from './runtime';
-import { activityLabel, targetSlideNumber } from './toolLabels';
+import { activityLabel, targetSlideNumber } from './work';
 
 /*
  * The AI panel (WG11, ADR-072): one chat, under the shell's id for it, so it takes the place of

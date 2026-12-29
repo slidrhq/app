@@ -166,7 +166,12 @@
       "add": "Thêm trang chiếu",
       "reset": "Trở về bản đề xuất",
       "edited": "Dàn ý đã được chỉnh sửa: “Phê duyệt và tạo” sẽ tạo đúng như dàn ý hiện tại.",
-      "empty": "Dàn ý không còn trang chiếu nào."
+      "empty": "Dàn ý không còn trang chiếu nào.",
+      "approved": "Dàn ý đã duyệt",
+      "built": "Đã xong",
+      "now": "Đang thực hiện",
+      "todo": "Chưa tạo",
+      "progress": "Đã xong {{done}}/{{total}}"
     },
     "suggest": {
       "title": "Gợi ý để bắt đầu",
@@ -232,18 +237,14 @@
       "undoConfirm": "Hoàn tác tất cả",
       "cancel": "Hủy"
     },
-    "chip": {
-      "details": "Chi tiết",
-      "input": "Đầu vào",
-      "result": "Kết quả",
-      "running": "Đang chạy",
-      "ok": "Xong",
-      "failed": "Thất bại",
-      "goTo": "Đi đến vị trí"
+    "did": {
+      "builtOn": "Đã tạo trang chiếu {{n}}",
+      "changedOn": "Đã cập nhật trang chiếu {{n}}",
+      "deck": "Đã cập nhật bản trình chiếu",
+      "built_other": "Đã tạo {{count}} trang chiếu",
+      "changed_other": "Đã cập nhật {{count}} trang chiếu"
     },
     "gate": {
-      "line": "Kiểm tra thiết kế đã yêu cầu tác nhân quay lại sửa",
-      "round": "Vòng {{n}}",
       "unseen": "Trang chiếu {{n}}: chưa được xem lại sau khi thay đổi",
       "unseenGone": "Một trang chiếu đã xóa: chưa được xem lại sau khi thay đổi",
       "finding": "Trang chiếu {{n}}: {{rule}}",
@@ -251,18 +252,6 @@
       "remainingTitle": "Vẫn còn vấn đề thiết kế",
       "remainingBody": "Tác nhân chưa xử lý xong sau hai vòng sửa. Hãy tự sửa, hoặc yêu cầu tác nhân thử lại.",
       "retry": "Thử sửa lại"
-    },
-    "rule": {
-      "L01": "văn bản tràn khỏi hộp",
-      "L02": "nội dung tràn ra ngoài trang chiếu",
-      "L03": "văn bản nằm trong vùng lề",
-      "L04": "chữ quá nhỏ",
-      "L05": "độ tương phản thấp",
-      "L06": "văn bản chồng lên nhau",
-      "L07": "trang chiếu quá trống",
-      "L13": "quá nhiều chữ",
-      "L16": "thiếu yếu tố trực quan",
-      "other": "vấn đề {{rule}}"
     },
     "problem": {
       "not_installed": {
@@ -308,58 +297,22 @@
       "fixedTitle": "Tác nhân đã sẵn sàng",
       "fixedBody": "Bạn có thể gửi lại tin nhắn."
     },
-    "tool": {
-      "deck_get_outline": "Đang đọc dàn ý bản trình bày",
-      "deck_get_theme": "Đang đọc chủ đề",
-      "slide_get": "Đang đọc trang chiếu",
-      "element_get": "Đang đọc đối tượng",
-      "selection_get": "Đang kiểm tra vùng chọn của bạn",
-      "slide_render": "Đang xem trang chiếu",
-      "deck_render_contact_sheet": "Đang xem tất cả trang chiếu",
-      "slide_create": "Đang tạo trang chiếu",
-      "slide_create_from_html": "Đang tạo trang chiếu",
-      "slide_replace_from_html": "Đang thiết kế lại trang chiếu",
-      "slide_update": "Đang cập nhật trang chiếu",
-      "slide_delete": "Đang xóa trang chiếu",
-      "slide_duplicate": "Đang nhân bản trang chiếu",
-      "slides_reorder": "Đang sắp xếp lại các trang chiếu",
-      "element_add": "Đang thêm đối tượng",
-      "element_update": "Đang cập nhật đối tượng",
-      "element_delete": "Đang xóa đối tượng",
-      "elements_arrange": "Đang sắp xếp đối tượng",
-      "element_convert": "Đang chuyển đổi đối tượng",
-      "text_set": "Đang cập nhật văn bản",
-      "table_set": "Đang cập nhật bảng",
-      "chart_set": "Đang cập nhật biểu đồ",
-      "animation_set": "Đang cập nhật hiệu ứng động",
-      "theme_update": "Đang cập nhật chủ đề",
-      "template_apply": "Đang đổi mẫu",
-      "template_create": "Đang soạn bản nháp mẫu",
-      "template_save": "Đang lưu mẫu",
-      "deck_apply_ops": "Đang cập nhật bản trình bày",
-      "image_generate": "Đang tạo hình ảnh",
-      "image_edit": "Đang chỉnh sửa hình ảnh",
-      "image_process": "Đang xử lý hình ảnh",
-      "stock_search": "Đang tìm ảnh",
-      "icon_search": "Đang tìm biểu tượng",
-      "slide_lint": "Đang kiểm tra thiết kế trang chiếu",
-      "deck_lint": "Đang kiểm tra thiết kế bản trình bày",
-      "ui_navigate": "Đang chuyển đến trang chiếu",
-      "ui_present_options": "Đang hiển thị các phương án",
-      "outline_propose": "Đang đề xuất dàn ý",
-      "import_inspect": "Đang kiểm tra trang được nhập",
-      "import_eval": "Đang chạy mã trong trang được nhập",
-      "import_screenshot": "Đang xem trang được nhập",
-      "import_set_viewport": "Đang đổi kích thước trang được nhập",
-      "import_capture": "Đang chụp các trang chiếu"
-    },
-    "toolOnSlide": "{{label}} · trang chiếu {{n}}",
-    "toolOther": "Đang chạy công cụ: {{name}}",
-    "harnessTool": {
-      "search": "Đang tìm kiếm trên web",
-      "fetch": "Đang đọc trang web",
-      "file": "Đang đọc tệp đính kèm",
-      "other": "Công cụ của tác nhân: {{name}}"
+    "work": {
+      "create": "Đang tạo trang chiếu mới…",
+      "designOn": "Đang thiết kế trang chiếu {{n}}…",
+      "updateOn": "Đang cập nhật trang chiếu {{n}}…",
+      "lookOn": "Đang kiểm tra trang chiếu {{n}}…",
+      "image": "Đang tạo hình ảnh…",
+      "imageOn": "Đang tạo hình ảnh cho trang chiếu {{n}}…",
+      "review": "Đang xem lại bản trình chiếu…",
+      "deck": "Đang cập nhật bản trình chiếu…",
+      "template": "Đang chuẩn bị mẫu…",
+      "media": "Đang tìm hình ảnh và biểu tượng…",
+      "web": "Đang tìm kiếm trên web…",
+      "file": "Đang đọc tệp…",
+      "options": "Đang chuẩn bị các lựa chọn…",
+      "outline": "Đang lên kế hoạch cho bản trình chiếu…",
+      "import": "Đang nhập các trang chiếu…"
     },
     "status": {
       "idle": "Tác nhân đang rảnh",

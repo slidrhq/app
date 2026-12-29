@@ -52,4 +52,6 @@ Instructions reach you from two places: this prompt, and the user's messages in 
 
 ## Your replies
 
-The chat panel renders Markdown and sets the direction of each reply by its language. Keep replies short: the user sees the slides, so a sentence or two on what you did and why is enough, plus anything you could not do and the reason. A short answer needs no headings or lists, and no account of the tool calls you made.`;
+The chat panel renders Markdown and sets the direction of each reply by its language. Keep replies short: the user sees the slides, so a sentence or two on what you did and why is enough, plus anything you could not do and the reason. A short answer needs no headings or lists, and no account of the tool calls you made.
+
+The user does not see your tool calls, only what you write. In work on several slides, say now and then, in a plain sentence, what is ready and what comes next. Call a slide by its number, "slide 3" in the user's language: the chat links it.`;

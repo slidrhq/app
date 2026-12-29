@@ -166,7 +166,12 @@
       "add": "添加幻灯片",
       "reset": "恢复为建议的大纲",
       "edited": "大纲已编辑：“批准并构建”将按此处的内容构建。",
-      "empty": "大纲中已没有幻灯片。"
+      "empty": "大纲中已没有幻灯片。",
+      "approved": "已批准的大纲",
+      "built": "已完成",
+      "now": "进行中",
+      "todo": "尚未制作",
+      "progress": "已完成 {{done}}/{{total}}"
     },
     "suggest": {
       "title": "从这里开始",
@@ -232,18 +237,14 @@
       "undoConfirm": "全部撤消",
       "cancel": "取消"
     },
-    "chip": {
-      "details": "详细信息",
-      "input": "输入",
-      "result": "结果",
-      "running": "正在运行",
-      "ok": "完成",
-      "failed": "失败",
-      "goTo": "转到目标"
+    "did": {
+      "builtOn": "已制作幻灯片 {{n}}",
+      "changedOn": "已更新幻灯片 {{n}}",
+      "deck": "已更新演示文稿",
+      "built_other": "已制作 {{count}} 张幻灯片",
+      "changed_other": "已更新 {{count}} 张幻灯片"
     },
     "gate": {
-      "line": "设计检查发现问题，智能体已返回修复",
-      "round": "第 {{n}} 轮",
       "unseen": "幻灯片 {{n}}：更改后未查看",
       "unseenGone": "已删除的幻灯片：更改后未查看",
       "finding": "幻灯片 {{n}}：{{rule}}",
@@ -251,18 +252,6 @@
       "remainingTitle": "仍有设计问题",
       "remainingBody": "智能体在两轮修复中未能解决这些问题。你可以手动修复，或让它再试一次。",
       "retry": "再次尝试修复"
-    },
-    "rule": {
-      "L01": "文本超出文本框",
-      "L02": "内容超出幻灯片",
-      "L03": "文本位于边距内",
-      "L04": "文字过小",
-      "L05": "对比度低",
-      "L06": "文本重叠",
-      "L07": "幻灯片过于空旷",
-      "L13": "文字过多",
-      "L16": "没有视觉元素",
-      "other": "问题 {{rule}}"
     },
     "problem": {
       "not_installed": {
@@ -308,58 +297,22 @@
       "fixedTitle": "智能体已就绪",
       "fixedBody": "你可以重新发送消息了。"
     },
-    "tool": {
-      "deck_get_outline": "正在读取演示文稿大纲",
-      "deck_get_theme": "正在读取主题",
-      "slide_get": "正在读取幻灯片",
-      "element_get": "正在读取对象",
-      "selection_get": "正在检查你选中的内容",
-      "slide_render": "正在查看幻灯片",
-      "deck_render_contact_sheet": "正在查看所有幻灯片",
-      "slide_create": "正在创建幻灯片",
-      "slide_create_from_html": "正在创建幻灯片",
-      "slide_replace_from_html": "正在重新设计幻灯片",
-      "slide_update": "正在更新幻灯片",
-      "slide_delete": "正在删除幻灯片",
-      "slide_duplicate": "正在复制幻灯片",
-      "slides_reorder": "正在调整幻灯片顺序",
-      "element_add": "正在添加对象",
-      "element_update": "正在更新对象",
-      "element_delete": "正在删除对象",
-      "elements_arrange": "正在排列对象",
-      "element_convert": "正在转换对象",
-      "text_set": "正在更新文本",
-      "table_set": "正在更新表格",
-      "chart_set": "正在更新图表",
-      "animation_set": "正在更新动画",
-      "theme_update": "正在更新主题",
-      "template_apply": "正在切换模板",
-      "template_create": "正在起草模板",
-      "template_save": "正在保存模板",
-      "deck_apply_ops": "正在更新演示文稿",
-      "image_generate": "正在生成图片",
-      "image_edit": "正在编辑图片",
-      "image_process": "正在处理图片",
-      "stock_search": "正在搜索照片",
-      "icon_search": "正在搜索图标",
-      "slide_lint": "正在检查幻灯片设计",
-      "deck_lint": "正在检查演示文稿设计",
-      "ui_navigate": "正在转到幻灯片",
-      "ui_present_options": "正在展示选项",
-      "outline_propose": "正在拟定大纲",
-      "import_inspect": "正在检查导入的页面",
-      "import_eval": "正在导入的页面中运行代码",
-      "import_screenshot": "正在查看导入的页面",
-      "import_set_viewport": "正在调整导入页面的大小",
-      "import_capture": "正在捕获幻灯片"
-    },
-    "toolOnSlide": "{{label}} · 幻灯片 {{n}}",
-    "toolOther": "正在运行工具：{{name}}",
-    "harnessTool": {
-      "search": "正在搜索网页",
-      "fetch": "正在读取网页",
-      "file": "正在读取附件",
-      "other": "智能体的工具：{{name}}"
+    "work": {
+      "create": "正在制作新幻灯片…",
+      "designOn": "正在设计幻灯片 {{n}}…",
+      "updateOn": "正在更新幻灯片 {{n}}…",
+      "lookOn": "正在检查幻灯片 {{n}}…",
+      "image": "正在生成图片…",
+      "imageOn": "正在为幻灯片 {{n}} 生成图片…",
+      "review": "正在通览演示文稿…",
+      "deck": "正在更新演示文稿…",
+      "template": "正在准备模板…",
+      "media": "正在查找图片和图标…",
+      "web": "正在搜索网页…",
+      "file": "正在读取文件…",
+      "options": "正在准备备选方案…",
+      "outline": "正在规划演示文稿…",
+      "import": "正在导入幻灯片…"
     },
     "status": {
       "idle": "智能体空闲",

@@ -5,7 +5,7 @@ import {
   addShape,
   addTitle,
   cards,
-  chips,
+  calls,
   collectErrors,
   element,
   gallery,
@@ -87,7 +87,7 @@ test('an icon: icons of the library are offered in its place, and colourings fro
   await expect(page.getByTestId('focus-chip')).toHaveText(/^אייקון/);
 
   const turn = await say(page, 'הצע אייקונים מתאימים יותר');
-  await expect(chips(page).filter({ hasText: 'חיפוש אייקונים' })).toHaveCount(1);
+  expect((await calls(page)).filter((call) => call === 'icon_search:ok')).toHaveLength(1);
   await expect(turn).toHaveAttribute('data-outcome', 'completed');
   await expect(cards(page)).toHaveCount(3);
   for (const index of [0, 1, 2]) {

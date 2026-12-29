@@ -166,7 +166,12 @@
       "add": "슬라이드 추가",
       "reset": "제안으로 되돌리기",
       "edited": "개요가 편집되었습니다. “승인 및 만들기”를 누르면 여기 표시된 그대로 만듭니다.",
-      "empty": "개요에 남은 슬라이드가 없습니다."
+      "empty": "개요에 남은 슬라이드가 없습니다.",
+      "approved": "승인된 개요",
+      "built": "완료",
+      "now": "작업 중",
+      "todo": "아직 만들지 않음",
+      "progress": "{{total}}장 중 {{done}}장 완료"
     },
     "suggest": {
       "title": "이렇게 시작해 보세요",
@@ -232,18 +237,14 @@
       "undoConfirm": "모두 실행 취소",
       "cancel": "취소"
     },
-    "chip": {
-      "details": "세부 정보",
-      "input": "입력",
-      "result": "결과",
-      "running": "실행 중",
-      "ok": "완료",
-      "failed": "실패",
-      "goTo": "대상으로 이동"
+    "did": {
+      "builtOn": "슬라이드 {{n}} 만듦",
+      "changedOn": "슬라이드 {{n}} 업데이트됨",
+      "deck": "프레젠테이션 업데이트됨",
+      "built_other": "슬라이드 {{count}}장 만듦",
+      "changed_other": "슬라이드 {{count}}장 업데이트됨"
     },
     "gate": {
-      "line": "디자인 검사가 에이전트에게 다시 수정하도록 요청했습니다",
-      "round": "{{n}}차",
       "unseen": "슬라이드 {{n}}: 변경 후 눈으로 확인하지 않음",
       "unseenGone": "삭제된 슬라이드: 변경 후 눈으로 확인하지 않음",
       "finding": "슬라이드 {{n}}: {{rule}}",
@@ -251,18 +252,6 @@
       "remainingTitle": "디자인 문제가 남아 있습니다",
       "remainingBody": "에이전트가 두 차례 수정했지만 문제를 해결하지 못했습니다. 직접 수정하거나 에이전트에게 다시 시도하도록 요청하세요.",
       "retry": "다시 수정 시도"
-    },
-    "rule": {
-      "L01": "텍스트가 상자를 넘침",
-      "L02": "콘텐츠가 슬라이드 밖으로 벗어남",
-      "L03": "텍스트가 여백에 있음",
-      "L04": "텍스트가 너무 작음",
-      "L05": "대비가 낮음",
-      "L06": "텍스트가 겹침",
-      "L07": "슬라이드가 너무 비어 있음",
-      "L13": "텍스트가 너무 많음",
-      "L16": "시각 요소가 없음",
-      "other": "문제 {{rule}}"
     },
     "problem": {
       "not_installed": {
@@ -308,58 +297,22 @@
       "fixedTitle": "에이전트가 준비되었습니다",
       "fixedBody": "메시지를 다시 보낼 수 있습니다."
     },
-    "tool": {
-      "deck_get_outline": "프레젠테이션 개요 읽는 중",
-      "deck_get_theme": "테마 읽는 중",
-      "slide_get": "슬라이드 읽는 중",
-      "element_get": "개체 읽는 중",
-      "selection_get": "선택 항목 확인 중",
-      "slide_render": "슬라이드 살펴보는 중",
-      "deck_render_contact_sheet": "모든 슬라이드 살펴보는 중",
-      "slide_create": "슬라이드 만드는 중",
-      "slide_create_from_html": "슬라이드 만드는 중",
-      "slide_replace_from_html": "슬라이드 다시 디자인하는 중",
-      "slide_update": "슬라이드 업데이트 중",
-      "slide_delete": "슬라이드 삭제 중",
-      "slide_duplicate": "슬라이드 복제 중",
-      "slides_reorder": "슬라이드 순서 변경 중",
-      "element_add": "개체 추가 중",
-      "element_update": "개체 업데이트 중",
-      "element_delete": "개체 삭제 중",
-      "elements_arrange": "개체 정렬 중",
-      "element_convert": "개체 변환 중",
-      "text_set": "텍스트 업데이트 중",
-      "table_set": "표 업데이트 중",
-      "chart_set": "차트 업데이트 중",
-      "animation_set": "애니메이션 업데이트 중",
-      "theme_update": "테마 업데이트 중",
-      "template_apply": "템플릿 변경 중",
-      "template_create": "템플릿 초안 작성 중",
-      "template_save": "템플릿 저장 중",
-      "deck_apply_ops": "프레젠테이션 업데이트 중",
-      "image_generate": "이미지 생성 중",
-      "image_edit": "이미지 편집 중",
-      "image_process": "이미지 처리 중",
-      "stock_search": "사진 검색 중",
-      "icon_search": "아이콘 검색 중",
-      "slide_lint": "슬라이드 디자인 검사 중",
-      "deck_lint": "프레젠테이션 디자인 검사 중",
-      "ui_navigate": "슬라이드로 이동 중",
-      "ui_present_options": "옵션 표시 중",
-      "outline_propose": "개요 제안 중",
-      "import_inspect": "가져온 페이지 검사 중",
-      "import_eval": "가져온 페이지에서 코드 실행 중",
-      "import_screenshot": "가져온 페이지 살펴보는 중",
-      "import_set_viewport": "가져온 페이지 크기 조정 중",
-      "import_capture": "슬라이드 캡처 중"
-    },
-    "toolOnSlide": "{{label}} · 슬라이드 {{n}}",
-    "toolOther": "도구 실행 중: {{name}}",
-    "harnessTool": {
-      "search": "웹 검색 중",
-      "fetch": "웹 페이지 읽는 중",
-      "file": "첨부 파일 읽는 중",
-      "other": "에이전트 도구: {{name}}"
+    "work": {
+      "create": "새 슬라이드 만드는 중…",
+      "designOn": "슬라이드 {{n}} 디자인하는 중…",
+      "updateOn": "슬라이드 {{n}} 업데이트 중…",
+      "lookOn": "슬라이드 {{n}} 확인하는 중…",
+      "image": "이미지 만드는 중…",
+      "imageOn": "슬라이드 {{n}}의 이미지 만드는 중…",
+      "review": "프레젠테이션 검토 중…",
+      "deck": "프레젠테이션 업데이트 중…",
+      "template": "템플릿 준비 중…",
+      "media": "이미지와 아이콘 찾는 중…",
+      "web": "웹 검색 중…",
+      "file": "파일 읽는 중…",
+      "options": "선택지 준비 중…",
+      "outline": "프레젠테이션 구상 중…",
+      "import": "슬라이드 가져오는 중…"
     },
     "status": {
       "idle": "에이전트 대기 중",

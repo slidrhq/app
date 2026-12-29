@@ -12,6 +12,7 @@ import {
   openApp,
   openTool,
   panel,
+  returned,
   say,
   select,
   TITLE,
@@ -180,11 +181,10 @@ test('words selected in a text are what the next message is about (ADR-072)', as
   await expect(page.locator('[data-blurred-selection]')).toHaveText('תשובות בזמן אמת');
 
   // The agent learns of the words with the message, and from selection_get within the turn.
-  const turn = await say(page, 'ניסוחים אחרים');
-  const read = turn.locator('[data-testid="tool-chip"][data-tool="selection_get"]');
-  await read.getByRole('button', { name: 'פרטים' }).click();
-  await expect(read).toContainText('"textSelection"');
-  await expect(read).toContainText('תשובות בזמן אמת');
+  await say(page, 'ניסוחים אחרים');
+  const read = await returned(page, 'selection_get');
+  expect(read).toContain('"textSelection"');
+  expect(read).toContain('תשובות בזמן אמת');
   // The options are for the element the words are in.
   await expect(cards(page)).toHaveCount(4);
 

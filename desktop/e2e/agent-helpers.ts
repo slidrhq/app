@@ -32,7 +32,11 @@ export async function openChat(page: Page, options: ChatOptions): Promise<void> 
 export const chat = (page: Page): Locator => page.getByTestId('chat');
 export const input = (page: Page): Locator => page.getByTestId('chat-input');
 export const turns = (page: Page): Locator => page.getByTestId('chat-assistant');
-export const chips = (page: Page): Locator => page.getByTestId('tool-chip');
+/** The tool calls of the chat's turns, as `name:state`. They are nowhere on the screen (ADR-145). */
+export const calls = (page: Page): Promise<string[]> =>
+  turns(page).evaluateAll((all) =>
+    all.flatMap((turn) => (turn.getAttribute('data-tools') ?? '').split(' ').filter(Boolean)),
+  );
 
 /** Sends a message and waits for the turn, with every round of the design check, to end. */
 export async function say(page: Page, message: string): Promise<Locator> {

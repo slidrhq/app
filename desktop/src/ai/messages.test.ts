@@ -39,7 +39,8 @@ describe('the strings of the AI panels', () => {
   });
 
   it('are all there for every static key the components ask for', () => {
-    const known = new Set(keys(he));
+    // A key asked for with a count is there in its plural forms.
+    const known = new Set(keys(he).map((key) => key.replace(/_(one|two|other)$/, '')));
     // `t` is the translator of this area's namespace in every file of the folder.
     const asked = files.flatMap((file) =>
       [...readFileSync(join(dir, file), 'utf8').matchAll(/\bt\('([\w.]+)'/g)].map((m) => m[1]!),

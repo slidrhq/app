@@ -166,7 +166,12 @@
       "add": "Tambahkan slide",
       "reset": "Kembali ke usulan",
       "edited": "Kerangka telah diedit: “Setujui dan buat” akan membuatnya persis seperti di sini.",
-      "empty": "Tidak ada slide yang tersisa dalam kerangka."
+      "empty": "Tidak ada slide yang tersisa dalam kerangka.",
+      "approved": "Kerangka yang disetujui",
+      "built": "Siap",
+      "now": "Sedang dikerjakan",
+      "todo": "Belum dibuat",
+      "progress": "{{done}} dari {{total}} siap"
     },
     "suggest": {
       "title": "Cara memulai",
@@ -232,18 +237,14 @@
       "undoConfirm": "Batalkan semua",
       "cancel": "Batal"
     },
-    "chip": {
-      "details": "Detail",
-      "input": "Input",
-      "result": "Hasil",
-      "running": "Berjalan",
-      "ok": "Selesai",
-      "failed": "Gagal",
-      "goTo": "Buka target"
+    "did": {
+      "builtOn": "Slide {{n}} dibuat",
+      "changedOn": "Slide {{n}} diperbarui",
+      "deck": "Presentasi diperbarui",
+      "built_other": "{{count}} slide dibuat",
+      "changed_other": "{{count}} slide diperbarui"
     },
     "gate": {
-      "line": "Pemeriksaan desain mengembalikan Agen untuk melakukan perbaikan",
-      "round": "Putaran {{n}}",
       "unseen": "Slide {{n}}: tidak ditinjau setelah perubahan",
       "unseenGone": "Slide yang dihapus: tidak ditinjau setelah perubahan",
       "finding": "Slide {{n}}: {{rule}}",
@@ -251,18 +252,6 @@
       "remainingTitle": "Masih ada temuan desain",
       "remainingBody": "Agen tidak berhasil menyelesaikannya dalam dua putaran perbaikan. Perbaiki secara manual, atau minta Agen mencoba lagi.",
       "retry": "Coba perbaiki lagi"
-    },
-    "rule": {
-      "L01": "teks meluap dari kotaknya",
-      "L02": "konten keluar dari slide",
-      "L03": "teks di area margin",
-      "L04": "teks terlalu kecil",
-      "L05": "kontras rendah",
-      "L06": "teks saling bertumpuk",
-      "L07": "slide terlalu kosong",
-      "L13": "teks terlalu banyak",
-      "L16": "tidak ada elemen visual",
-      "other": "temuan {{rule}}"
     },
     "problem": {
       "not_installed": {
@@ -308,58 +297,22 @@
       "fixedTitle": "Agen siap",
       "fixedBody": "Anda dapat mengirim pesan lagi."
     },
-    "tool": {
-      "deck_get_outline": "Membaca kerangka presentasi",
-      "deck_get_theme": "Membaca tema",
-      "slide_get": "Membaca slide",
-      "element_get": "Membaca objek",
-      "selection_get": "Memeriksa pilihan Anda",
-      "slide_render": "Melihat slide",
-      "deck_render_contact_sheet": "Melihat semua slide",
-      "slide_create": "Membuat slide",
-      "slide_create_from_html": "Membuat slide",
-      "slide_replace_from_html": "Mendesain ulang slide",
-      "slide_update": "Memperbarui slide",
-      "slide_delete": "Menghapus slide",
-      "slide_duplicate": "Menduplikasi slide",
-      "slides_reorder": "Mengubah urutan slide",
-      "element_add": "Menambahkan objek",
-      "element_update": "Memperbarui objek",
-      "element_delete": "Menghapus objek",
-      "elements_arrange": "Mengatur objek",
-      "element_convert": "Mengonversi objek",
-      "text_set": "Memperbarui teks",
-      "table_set": "Memperbarui tabel",
-      "chart_set": "Memperbarui bagan",
-      "animation_set": "Memperbarui animasi",
-      "theme_update": "Memperbarui tema",
-      "template_apply": "Mengganti templat",
-      "template_create": "Menyusun draf templat",
-      "template_save": "Menyimpan templat",
-      "deck_apply_ops": "Memperbarui presentasi",
-      "image_generate": "Membuat gambar",
-      "image_edit": "Mengedit gambar",
-      "image_process": "Memproses gambar",
-      "stock_search": "Mencari foto",
-      "icon_search": "Mencari ikon",
-      "slide_lint": "Memeriksa desain slide",
-      "deck_lint": "Memeriksa desain presentasi",
-      "ui_navigate": "Membuka slide",
-      "ui_present_options": "Menampilkan opsi",
-      "outline_propose": "Mengusulkan kerangka",
-      "import_inspect": "Memeriksa halaman impor",
-      "import_eval": "Menjalankan kode di halaman impor",
-      "import_screenshot": "Melihat halaman impor",
-      "import_set_viewport": "Mengubah ukuran halaman impor",
-      "import_capture": "Menangkap slide"
-    },
-    "toolOnSlide": "{{label}} · slide {{n}}",
-    "toolOther": "Menjalankan alat: {{name}}",
-    "harnessTool": {
-      "search": "Mencari di web",
-      "fetch": "Membaca halaman web",
-      "file": "Membaca file terlampir",
-      "other": "Alat Agen: {{name}}"
+    "work": {
+      "create": "Membuat slide baru…",
+      "designOn": "Mendesain slide {{n}}…",
+      "updateOn": "Memperbarui slide {{n}}…",
+      "lookOn": "Memeriksa slide {{n}}…",
+      "image": "Membuat gambar…",
+      "imageOn": "Membuat gambar untuk slide {{n}}…",
+      "review": "Meninjau presentasi…",
+      "deck": "Memperbarui presentasi…",
+      "template": "Menyiapkan templat…",
+      "media": "Mencari gambar dan ikon…",
+      "web": "Mencari di web…",
+      "file": "Membaca file…",
+      "options": "Menyiapkan pilihan…",
+      "outline": "Merencanakan presentasi…",
+      "import": "Mengimpor slide…"
     },
     "status": {
       "idle": "Agen siaga",

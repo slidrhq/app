@@ -204,7 +204,7 @@ test('a turn builds a slide: the bridge, the capture window, the conversion and 
   await input.press('Enter');
   const turn = page.getByTestId('chat-assistant').first();
   await expect(turn).toHaveAttribute('data-outcome', 'completed', { timeout: 60_000 });
-  await expect(turn.getByTestId('tool-chip')).toHaveAttribute('data-state', 'ok');
+  await expect(turn).toHaveAttribute('data-tools', /^\w+:ok$/);
 
   // The HTML became objects of the model, with its text as text: the conversion found, in a
   // frame of its own, the fonts the page had registered, and the picture it compared against

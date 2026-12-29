@@ -13,12 +13,11 @@ import { useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { shallow } from 'zustand/shallow';
 import { useStoreWithEqualityFn } from 'zustand/traditional';
-import type { LintFinding, SessionScope } from '@slidr/agent-tools';
+import type { SessionScope } from '@slidr/agent-tools';
 import {
   Ai,
   ArrowUp,
   Check,
-  ChevronDown,
   CircleAlert,
   CircleStop,
   FileText,
@@ -26,7 +25,6 @@ import {
   Image as ImageIcon,
   LocateFixed,
   Paperclip,
-  ScanEye,
   Square,
   TriangleAlert,
   Undo2,
@@ -54,7 +52,6 @@ import type {
   ChatEntry,
   ChatProblem,
   EntryAttachment,
-  GatePart,
   GateReport,
   ToolPart,
   ToolTarget,
@@ -63,6 +60,7 @@ import type {
 import { exportCard } from '../export/card';
 import { ExportCard } from '../export/ExportCard';
 import { pickFiles } from '../objects/insert';
+import { he as lint } from '../lint/messages';
 import { ask, openSettings, tell, useAssetResolver, useDeck, useEditor } from '../shell';
 import { TemplateDraftCard } from '../templates/DraftCard';
 import { actionLabel } from './actionLabels';
@@ -81,16 +79,20 @@ import { OutlineAnswer, OutlineCard } from './Outline';
 import { CancelSignIn } from './CancelSignIn';
 import { aiOf, navigateTo, setFollow, useAiPreferences } from './runtime';
 import { DECK } from './sessions';
-import { activityLabel, targetSlideNumber, toolIcon, toolLabel } from './toolLabels';
+import { SlideRef, WithSlideRefs } from './SlideRef';
+import { activityLabel, rowsAtWork, targetSlideNumber, turnWork } from './work';
 
 /*
- * The AI chat (SPEC 11.8, WG11-T01; ADR-072): the conversation as it streams, a chip for every
- * tool call, the design check's follow-ups as folded status lines, "undo changes" on every turn
- * that changed the deck, and a card that says what to do when the agent cannot run. There is one
+ * The AI chat (SPEC 11.8, WG11-T01; ADR-072): the conversation as it streams, what each turn changed with "undo changes" beside it, and a
+ * card that says what to do when the agent cannot run. There is one
  * chat, a deck session: what the user has selected goes to the agent with each message, and the
  * chip beside the composer says what that is. The conversation of an HTML import is one of its
  * conversations, on a session of its own (SPEC 13.3). The export of the File menu asks its
  * questions here too, on a card that never reaches the agent (ADR-123).
+ *
+ * The agent's tool calls and the design check's follow-ups are not listed (ADR-145). The agent's words say what it did, with a link
+ * to each slide they name; one line says what is being done now, and an approved outline marks
+ * the slides that are built (`work.ts`).
  */
 
 /**
@@ -129,93 +131,20 @@ export function useThread(scope: SessionScope): ChatThread {
   return thread;
 }
 
-/* ---------------------------------------------------------------- tool chips */
-
-function ChipState({ state }: { state: ToolPart['state'] }) {
-  const { t } = useTranslation('ai');
-  return (
-    <span className="inline-flex size-control-sm shrink-0 items-center justify-center">
-      {state === 'running' ? (
-        <Spinner className="text-ui-fg-muted" />
-      ) : state === 'ok' ? (
-        <Icon icon={Check} className="text-ui-success-fg" />
-      ) : (
-        <Icon icon={CircleAlert} className="text-ui-danger-fg" />
-      )}
-      <span className="sr-only">{t(`chip.${state}`)}</span>
-    </span>
-  );
-}
-
-function Detail({ label, children }: { label: string; children: string }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs font-medium text-ui-fg-muted">{label}</span>
-      <pre
-        dir="ltr"
-        className="max-h-40 overflow-auto rounded-inset bg-ui-field p-2 text-start text-xs leading-5 whitespace-pre-wrap wrap-anywhere text-ui-fg"
-      >
-        {children}
-      </pre>
-    </div>
-  );
-}
-
-/** One tool call (CHT-U02): what it did in plain words, a click to its target, and details. */
-function ToolChip({ part }: { part: ToolPart }) {
-  const { t } = useTranslation('ai');
-  const editor = useEditor();
-  const [open, setOpen] = useState(false);
-  const slideNumber = useDeck((s) => targetSlideNumber(s.deck, part.target));
-  const target = slideNumber > 0 ? part.target : undefined;
-  return (
-    <div
-      data-testid="tool-chip"
-      data-tool={part.name}
-      data-state={part.state}
-      className="rounded-control border border-ui-line"
-    >
-      <div className="flex h-control items-center gap-0.5 px-0.5">
-        <button
-          type="button"
-          disabled={!target}
-          aria-label={target ? `${toolLabel(t, part, slideNumber)}. ${t('chip.goTo')}` : undefined}
-          onClick={() => target && navigateTo(editor, target)}
-          className="flex h-control-sm min-w-0 flex-1 cursor-default items-center gap-2 rounded-inset px-2 text-start text-sm text-ui-fg transition-colors hover:bg-ui-hover active:bg-ui-pressed disabled:hover:bg-transparent"
-        >
-          <Icon icon={toolIcon(part)} className="text-ui-fg-muted" />
-          <span className="truncate">{toolLabel(t, part, slideNumber)}</span>
-        </button>
-        <ChipState state={part.state} />
-        <IconButton
-          icon={ChevronDown}
-          size="sm"
-          label={t('chip.details')}
-          aria-expanded={open}
-          noTooltip
-          className={cx('transition-transform', open && 'rotate-180')}
-          onClick={() => setOpen(!open)}
-        />
-      </div>
-      {open && (
-        <div className="flex flex-col gap-2 border-t border-ui-line p-2">
-          <Detail label={t('chip.input')}>{JSON.stringify(part.input, null, 2)}</Detail>
-          {part.summary && <Detail label={t('chip.result')}>{part.summary}</Detail>}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /* ---------------------------------------------------------------- the design check */
 
-function isRule(rule: string): rule is Exclude<keyof typeof he.rule, 'other'> {
-  return rule !== 'other' && Object.hasOwn(he.rule, rule);
+/** The rules that have a name; the names are those of the design check's own panel. */
+function isRule(rule: string): rule is keyof typeof lint.rule {
+  return Object.hasOwn(lint.rule, rule);
 }
 
-/** What a report holds, a line per slide not looked at and per finding; a click goes there. */
+/**
+ * What the design check found, each a line that leads to its place. The checks' own messages are
+ * written for the agent, in English and in pixels, and are not shown (ADR-145). So findings of
+ * one rule on one slide would read the same: they are one line, which selects all they are about.
+ */
 function ReportList({ report }: { report: GateReport }) {
-  const { t } = useTranslation('ai');
+  const { t } = useTranslation(['ai', 'lint']);
   const editor = useEditor();
   // The numbers of the report's slides, read after every change to the deck and drawn again only
   // when one of them changes.
@@ -226,8 +155,14 @@ function ReportList({ report }: { report: GateReport }) {
     shallow,
   );
   const numberOf = (slideId: string) => numbers[slideIds.indexOf(slideId)] ?? 0;
-  const ruleName = (rule: string) => (isRule(rule) ? t(`rule.${rule}`) : t('rule.other', { rule }));
-  const row = (key: string, target: ToolTarget, label: string, detail?: string) => (
+  const ruleName = (rule: string) => t(`lint:rule.${isRule(rule) ? rule : 'other'}.title`);
+  const findings = new Map<string, { slideId: string; rule: string; elementIds: string[] }>();
+  for (const { slideId, rule, elementIds } of report.findings) {
+    const same = findings.get(`${slideId}-${rule}`);
+    if (same) same.elementIds.push(...elementIds);
+    else findings.set(`${slideId}-${rule}`, { slideId, rule, elementIds: [...elementIds] });
+  }
+  const row = (key: string, target: ToolTarget, label: string) => (
     <li key={key}>
       <button
         type="button"
@@ -235,11 +170,6 @@ function ReportList({ report }: { report: GateReport }) {
         className="flex w-full cursor-default flex-col gap-0.5 rounded-inset px-2 py-1 text-start transition-colors hover:bg-ui-hover active:bg-ui-pressed"
       >
         <span className="text-sm text-ui-fg">{label}</span>
-        {detail && (
-          <span dir="ltr" className="text-start text-xs text-ui-fg-muted">
-            {detail}
-          </span>
-        )}
       </button>
     </li>
   );
@@ -250,46 +180,19 @@ function ReportList({ report }: { report: GateReport }) {
         return row(
           `look-${slideId}`,
           { slideId },
-          n ? t('gate.unseen', { n }) : t('gate.unseenGone'),
+          n ? t('ai:gate.unseen', { n }) : t('ai:gate.unseenGone'),
         );
       })}
-      {report.findings.map((finding: LintFinding, i) => {
-        const n = numberOf(finding.slideId);
-        const rule = ruleName(finding.rule);
+      {[...findings].map(([key, { slideId, rule: id, elementIds }]) => {
+        const n = numberOf(slideId);
+        const rule = ruleName(id);
         return row(
-          `fix-${i}`,
-          { slideId: finding.slideId, elementIds: finding.elementIds },
-          n ? t('gate.finding', { n, rule }) : t('gate.findingGone', { rule }),
-          finding.message,
+          key,
+          { slideId, elementIds },
+          n ? t('ai:gate.finding', { n, rule }) : t('ai:gate.findingGone', { rule }),
         );
       })}
     </ul>
-  );
-}
-
-/** A follow-up of the design check, as a folded status line and not as a message (QG-06). */
-function GateLine({ part }: { part: GatePart }) {
-  const { t } = useTranslation('ai');
-  const [open, setOpen] = useState(false);
-  return (
-    <div data-testid="gate-line" data-round={part.round} className="rounded-control bg-ui-field">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex h-control w-full cursor-default items-center gap-2 rounded-control px-2.5 text-start text-sm text-ui-fg-muted transition-colors hover:bg-ui-hover active:bg-ui-pressed"
-      >
-        <Icon icon={ScanEye} />
-        <span className="min-w-0 flex-1 truncate">{t('gate.line')}</span>
-        <span className="shrink-0 text-xs">{t('gate.round', { n: part.round })}</span>
-        <Icon icon={ChevronDown} className={cx('transition-transform', open && 'rotate-180')} />
-      </button>
-      {open && (
-        <div className="px-1 pb-1">
-          <ReportList report={part} />
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -709,9 +612,7 @@ function UndoTurn({ txId, disabled }: { txId: string; disabled: boolean }) {
   const wasUndone = useStore(undone, (s) => s.turns.has(txId));
   const info = otherEdits < 0 ? undefined : { otherEdits };
   if (!info) {
-    return wasUndone ? (
-      <span className="self-start text-xs text-ui-fg-muted">{t('turn.undone')}</span>
-    ) : null;
+    return wasUndone ? <span className="text-xs text-ui-fg-muted">{t('turn.undone')}</span> : null;
   }
   const undo = async () => {
     if (info.otherEdits > 0) {
@@ -735,7 +636,7 @@ function UndoTurn({ txId, disabled }: { txId: string; disabled: boolean }) {
       icon={Undo2}
       disabled={disabled}
       data-testid="undo-turn"
-      className="-ms-2.5 self-start text-ui-fg-muted"
+      className="-mx-2.5 text-ui-fg-muted"
       onClick={() => void undo()}
     >
       {t('turn.undo')}
@@ -743,7 +644,56 @@ function UndoTurn({ txId, disabled }: { txId: string; disabled: boolean }) {
   );
 }
 
-/** An outline the agent proposed: drawn as a card, not as a chip (AID-03). */
+/** Whether the turn at `index` answers an outline the user approved. */
+function answersOutline(entries: readonly ChatEntry[], index: number): boolean {
+  const before = entries[index - 1];
+  return before?.type === 'user' && before.action?.id === 'outline.approve';
+}
+
+/** The end of a turn that changed the deck: what it changed, in a few words, and its undo. */
+function TurnFoot({
+  entry,
+  txId,
+  building,
+  disabled,
+}: {
+  entry: AssistantEntry;
+  txId: string;
+  building: boolean;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation('ai');
+  const { undone } = aiOf(useEditor());
+  const wasUndone = useStore(undone, (s) => s.turns.has(txId));
+  const { built, changed } = useMemo(() => turnWork(entry, building), [entry, building]);
+  // The one slide a turn made or changed is named by the number it has now, and leads to it.
+  const one = built.length + changed.length === 1 ? (built[0] ?? changed[0]) : undefined;
+  const n = useDeck((s) => targetSlideNumber(s.deck, one ? { slideId: one } : undefined));
+  const many = [
+    built.length > 1 && t('did.built', { count: built.length }),
+    changed.length > 1 && t('did.changed', { count: changed.length }),
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {!wasUndone && (
+        <span data-testid="turn-did" className="flex items-center gap-1.5 text-sm text-ui-fg-muted">
+          <Icon icon={Check} className="text-ui-success-fg" />
+          {one && n > 0 ? (
+            <SlideRef
+              slideId={one}
+              label={t(built.length > 0 ? 'did.builtOn' : 'did.changedOn', { n })}
+            />
+          ) : (
+            many.join(' · ') || t('did.deck')
+          )}
+        </span>
+      )}
+      <UndoTurn txId={txId} disabled={disabled} />
+    </div>
+  );
+}
+
+/** An outline the agent proposed: drawn as a card (AID-03). */
 const isOutline = (
   part: AssistantEntry['parts'][number],
 ): part is ToolPart & { name: 'outline_propose' } =>
@@ -753,6 +703,7 @@ function AssistantTurn({
   entry,
   busy,
   last,
+  building,
   thread,
   setup,
   settled,
@@ -762,6 +713,8 @@ function AssistantTurn({
   busy: boolean;
   /** Nothing was said after this turn: what it offered still waits for an answer. */
   last: boolean;
+  /** The turn answers an outline the user approved. */
+  building: boolean;
   thread: ChatThread;
   /** The chat's setup, for the turn whose problem can still be put right. */
   setup?: Setup;
@@ -778,13 +731,20 @@ function AssistantTurn({
       aria-label={t('agent')}
       data-testid="chat-assistant"
       data-outcome={entry.outcome}
-      className="flex flex-col gap-2"
+      // For tests: the calls and the design check's rounds are nowhere on the screen (ADR-145).
+      data-rounds={entry.parts.filter((part) => part.type === 'gate').length}
+      data-tools={entry.parts
+        .flatMap((part) => (part.type === 'tool' ? `${part.name}:${part.state}` : []))
+        .join(' ')}
+      className="flex flex-col gap-3"
     >
       {entry.parts.map((part, i) =>
         part.type === 'text' ? (
-          <MarkdownView key={i} text={part.text} />
+          <WithSlideRefs key={i} slides={part.slides}>
+            <MarkdownView text={part.text} />
+          </WithSlideRefs>
         ) : isOutline(part) ? (
-          // An outline is shown as what it is, not as a chip (AID-03).
+          // The one call that is shown: it is an answer to the user (AID-03).
           <OutlineCard
             key={`${part.id}-${i}`}
             part={part}
@@ -792,12 +752,7 @@ function AssistantTurn({
             thread={thread}
             open={waits && part === outline}
           />
-        ) : part.type === 'tool' ? (
-          // A harness may reuse a call id in a later round of the same run.
-          <ToolChip key={`${part.id}-${i}`} part={part} />
-        ) : (
-          <GateLine key={`gate-${part.round}`} part={part} />
-        ),
+        ) : null,
       )}
       {outline && <OutlineAnswer part={outline} entryId={entry.id} thread={thread} open={waits} />}
       {entry.problem && <ProblemCard problem={entry.problem} setup={setup} settled={settled} />}
@@ -808,7 +763,9 @@ function AssistantTurn({
           {t('turn.interrupted')}
         </p>
       )}
-      {entry.txId && entry.outcome && <UndoTurn txId={entry.txId} disabled={busy} />}
+      {entry.txId && entry.outcome && (
+        <TurnFoot entry={entry} txId={entry.txId} building={building} disabled={busy} />
+      )}
     </article>
   );
 }
@@ -816,10 +773,27 @@ function AssistantTurn({
 /* ---------------------------------------------------------------- working, composing */
 
 /** "Working…" with what the agent is doing right now (CHT-U03). */
-function Working({ activity, stopping }: { activity: Activity | null; stopping: boolean }) {
+function Working({
+  activity,
+  stopping,
+  entries,
+}: {
+  activity: Activity | null;
+  stopping: boolean;
+  entries: readonly ChatEntry[];
+}) {
   const { t } = useTranslation('ai');
   const slideNumber = useDeck((s) =>
     activity?.kind === 'tool' ? targetSlideNumber(s.deck, activity.target) : 0,
+  );
+  // While an outline is being built, how much of it is there: its card may be out of view.
+  const [built, total] = useStoreWithEqualityFn(
+    useEditor().deck,
+    (s) => {
+      const rows = rowsAtWork(entries, s.deck) ?? [];
+      return [rows.filter((row) => row.state === 'built').length, rows.length] as const;
+    },
+    shallow,
   );
   const label = stopping ? t('activity.stopping') : activityLabel(t, activity, slideNumber);
   return (
@@ -830,6 +804,11 @@ function Working({ activity, stopping }: { activity: Activity | null; stopping: 
     >
       <Spinner />
       <span className="truncate">{label}</span>
+      {total > 0 && !stopping && (
+        <span data-testid="chat-progress" className="ms-auto shrink-0 text-xs">
+          {t('outline.progress', { done: built, total })}
+        </span>
+      )}
     </div>
   );
 }
@@ -1251,6 +1230,7 @@ export function Chat({
               entry={entry}
               busy={state.busy}
               last={index === state.entries.length - 1}
+              building={answersOutline(state.entries, index)}
               thread={thread}
               setup={index === state.entries.length - 1 ? setup : undefined}
               settled={settledAt(state.entries, index)}
@@ -1258,7 +1238,9 @@ export function Chat({
             />
           ),
         )}
-        {state.busy && <Working activity={state.activity} stopping={state.stopping} />}
+        {state.busy && (
+          <Working activity={state.activity} stopping={state.stopping} entries={state.entries} />
+        )}
         {afterMessages}
         {setupShown && !inCard && <ChatSetup setup={setup} midway />}
         {exporting && <ExportCard />}

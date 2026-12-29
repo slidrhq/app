@@ -28,16 +28,13 @@ test('a request with a subject only shows an outline, and builds nothing', async
   const before = await deck(page);
   await say(page, REQUEST);
 
-  // The outline is a card of its own, not a chip: its slides, each with its kind.
+  // The outline is a card of its own: its slides, each with its kind.
   await expect(outline(page)).toHaveAttribute('data-state', 'open');
   await expect(outline(page).getByTestId('outline-slide')).toHaveCount(4);
   await expect(outline(page)).toContainText('תוכנית העבודה לשנת 2027');
   await expect(outline(page).getByTestId('outline-slide').nth(1)).toContainText('מספר גדול');
   await expect(outline(page).getByTestId('outline-slide').nth(1)).toContainText(
     'המספר של השנה שעברה',
-  );
-  await expect(page.locator('[data-testid="tool-chip"][data-tool="outline_propose"]')).toHaveCount(
-    0,
   );
   // The answers end the turn: after the card and after what the agent said of it, which asks.
   const parts = await turns(page)
@@ -69,12 +66,23 @@ test('approving the outline builds the deck, as one step that can be undone', as
   await turnEnds(page, 2);
   await expect(outline(page)).toHaveAttribute('data-state', 'answered');
   await expect(outlineAnswer(page)).toHaveCount(0);
+  // The card marks the slides that are there, and only those: two of the four were built.
+  const rows = outline(page).getByTestId('outline-slide');
+  await expect
+    .poll(() => rows.evaluateAll((all) => all.map((row) => row.getAttribute('data-state'))))
+    .toEqual(['built', 'built', 'todo', 'todo']);
+  await expect(turns(page).nth(1).getByTestId('turn-did')).toContainText('נבנו שני שקפים');
 
   const built = await deck(page);
   expect(built.slides.map((slide) => slide.archetype)).toEqual(['hero', 'bigNumber']);
   // The first slide of the outline went into the empty slide the deck opened with.
   expect(built.slides[0]!.id).toBe(before.slides[0]!.id);
   expect(await undoDepth(page)).toBe(1);
+  // A row leads to its slide.
+  await rows.nth(0).getByRole('button').click();
+  expect(await page.evaluate(() => window.slidr!.selection.getState().currentSlideId)).toBe(
+    built.slides[0]!.id,
+  );
   await turns(page).nth(1).getByTestId('undo-turn').click();
   expect(await deck(page)).toEqual(before);
 });

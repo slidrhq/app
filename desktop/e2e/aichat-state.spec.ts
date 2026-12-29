@@ -13,7 +13,7 @@ import {
   turnEnds,
   turns,
 } from './aifinish-helpers';
-import { chips, openApp, openTool, say } from './aitools-helpers';
+import { calls, openApp, openTool, say } from './aitools-helpers';
 
 /*
  * What a chat holds on to and what it lets go of, against the scripted mock agent: across a look
@@ -42,7 +42,7 @@ test('the AI chat works on after the same deck is opened again', async ({ page }
   await reopenSameDeck(page);
   await say(page, 'עצב מחדש');
   // The app's tools found the chat the message was sent in (finding 2).
-  await expect(chips(page).first()).toHaveAttribute('data-state', 'ok');
+  expect((await calls(page))[0]).toMatch(/:ok$/);
 });
 
 test('a deck opened under the deck tool shows the conversation that was written in last', async ({

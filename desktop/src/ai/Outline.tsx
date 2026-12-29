@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
+import { useStoreWithEqualityFn } from 'zustand/traditional';
 import { Archetype } from '@slidr/model';
 import type { OutlineSlide } from '@slidr/prompts';
-import { Button, Icon, IconButton, Input } from '@slidr/ui';
+import { Button, cx, Icon, IconButton, Input, Spinner } from '@slidr/ui';
 import {
   ArrowDown,
   ArrowUp,
@@ -18,6 +19,7 @@ import type { ChatThread } from '../agent/agentService';
 import type { ToolPart } from '../agent/transcript';
 import { currentLanguage, englishName } from '../i18n';
 import { actionLabel } from './actionLabels';
+import { useEditor } from '../shell';
 import { useKept } from './kept';
 import {
   added,
@@ -32,6 +34,8 @@ import {
   slidesOf,
   type DraftSlide,
 } from './outlineDraft';
+import { navigateTo } from './runtime';
+import { outlineRows, type OutlineRow } from './work';
 
 /*
  * The outline of a deck before it is built (AID-03, WG11-T05). The agent shows it with
@@ -39,7 +43,8 @@ import {
  * latest turn, after whatever the agent said about it, puts the answers that need no typing.
  * While the card waits, the user can make the outline their own in it: reword a title, move a
  * slide, take one out, add one. Approving sends a message that carries the outline as the card
- * holds it, and the deck is built in the turn that answers it. Turning it down sends nothing: the
+ * holds it, and the deck is built in the turn that answers it, while the card marks each slide
+ * that is there (ADR-145). Turning it down sends nothing: the
  * deck and the conversation stay as they are, and the user may still type what they want instead.
  */
 
@@ -93,6 +98,12 @@ export function OutlineCard({
   const entries = useStore(thread.store, (state) => state.entries);
   const approved = useMemo(() => approvedAfter(entries, entryId), [entries, entryId]);
   const waiting = open && !rejected;
+  // Approved, the card is the list of what is built: the same slides the user read and agreed to.
+  const building = useStoreWithEqualityFn(
+    useEditor().deck,
+    (s) => (approved ? outlineRows(entries, entryId, s.deck) : null),
+    (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  );
   const kind = (archetype: string | undefined) =>
     archetype && Archetype.safeParse(archetype).success
       ? t(`templates:archetype.${archetype as Archetype}`)
@@ -147,6 +158,7 @@ export function OutlineCard({
     <section
       aria-label={t('ai:outline.title')}
       data-testid="outline"
+      data-building={building?.some((row) => row.state === 'now') || undefined}
       data-state={rejected ? 'rejected' : open ? 'open' : 'answered'}
       data-edited={(waiting && edited) || undefined}
       className="flex flex-col gap-2 rounded-panel border border-ui-line p-3"
@@ -155,7 +167,7 @@ export function OutlineCard({
         <Icon icon={ListOrdered} className="mt-0.5 text-ui-fg-muted" />
         <div className="flex min-w-0 flex-col">
           <p dir="auto" className="text-start text-sm font-medium text-ui-fg">
-            {proposed.title ?? t('ai:outline.title')}
+            {proposed.title ?? t(approved ? 'ai:outline.approved' : 'ai:outline.title')}
           </p>
           <p className="text-xs text-ui-fg-muted">
             {t('ai:outline.count', { count: shown.length })}
@@ -176,7 +188,13 @@ export function OutlineCard({
           </Button>
         )}
       </div>
-      {rows ? (
+      {building ? (
+        <ol className="-mx-1.5 flex flex-col">
+          {building.map((row, index) => (
+            <BuildRow key={index} row={row} n={index + 1} />
+          ))}
+        </ol>
+      ) : rows ? (
         <ol ref={list} className="flex flex-col gap-2">
           {rows.map((slide, index) => (
             <li
@@ -272,6 +290,43 @@ export function OutlineCard({
         </div>
       )}
     </section>
+  );
+}
+
+/** A slide of the approved outline: built, being built or still to come, and the way to it. */
+function BuildRow({ row, n }: { row: OutlineRow; n: number }) {
+  const { t } = useTranslation('ai');
+  const editor = useEditor();
+  const { slideId, state } = row;
+  return (
+    <li data-testid="outline-slide" data-state={state}>
+      <button
+        type="button"
+        disabled={!slideId}
+        onClick={() => slideId && navigateTo(editor, { slideId })}
+        className={cx(
+          'flex min-h-control-sm w-full cursor-default items-center gap-2 rounded-inset px-1.5 py-1 text-start text-sm transition-colors enabled:hover:bg-ui-hover enabled:active:bg-ui-pressed',
+          state === 'now' && 'font-medium text-ui-accent-fg',
+          state === 'built' && 'text-ui-fg',
+          state === 'todo' && 'text-ui-fg-muted',
+        )}
+      >
+        <span className="inline-flex size-4 shrink-0 items-center justify-center">
+          {state === 'built' ? (
+            <Icon icon={Check} className="text-ui-success-fg" />
+          ) : state === 'now' ? (
+            <Spinner />
+          ) : (
+            <span className="size-3 rounded-full border border-ui-line-strong" />
+          )}
+        </span>
+        <span className="text-xs text-ui-fg-muted">{n}</span>
+        <span dir="auto" className="min-w-0 flex-1 text-start">
+          {row.title}
+        </span>
+        <span className="sr-only">{t(`outline.${state}`)}</span>
+      </button>
+    </li>
   );
 }
 

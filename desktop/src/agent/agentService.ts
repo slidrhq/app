@@ -58,6 +58,7 @@ import {
   type TurnOutcome,
 } from './agent';
 import { customAgent, loadSystemSettings, webAccessOf } from '../settings/systemSettings';
+import { mentionedSlides } from './slideMentions';
 import { GATE_ROUNDS, isClean, TurnWatch } from './qualityGate';
 import { HarnessSetup, selectionIssue, type ConnectionCache } from './harnessSetup';
 import { toReply, type BridgeTool, type ToolBridge, type ToolHandler } from './toolBridge';
@@ -1631,9 +1632,12 @@ export class ChatThread {
     this.#patchEntry(run.entryId, (entry) => ({
       ...entry,
       // A call the turn left open did not finish (the turn was stopped, or its session died).
-      parts: entry.parts.map((part) =>
-        part.type === 'tool' && part.state === 'running' ? { ...part, state: 'failed' } : part,
-      ),
+      parts: entry.parts.map((part) => {
+        if (part.type === 'tool' && part.state === 'running') return { ...part, state: 'failed' };
+        if (part.type !== 'text') return part;
+        const slides = mentionedSlides(part.text, this.#options.bus.deck.slides);
+        return slides ? { ...part, slides } : part;
+      }),
       outcome,
       ...(run.wrote && run.turn ? { txId: run.turn.txId } : {}),
       ...(remaining ? { remaining } : {}),

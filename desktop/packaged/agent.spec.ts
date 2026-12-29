@@ -187,7 +187,7 @@ test('the agent process dies in the middle of a turn, and the conversation goes 
   await page.getByTestId('chat-input').press('Enter');
   const turn = turns.nth(before);
   // Once it is at work on the deck, its process is killed, as a crash kills it.
-  await expect(turn.getByTestId('tool-chip').first()).toBeVisible({ timeout: 240_000 });
+  await expect(turn).toHaveAttribute('data-tools', /.+/, { timeout: 240_000 });
   const running = agentProcesses();
   expect(running).toHaveLength(1);
   execFileSync('taskkill', ['/PID', String(running[0]!.id), '/F']);

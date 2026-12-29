@@ -166,7 +166,12 @@
       "add": "スライドを追加",
       "reset": "提案に戻す",
       "edited": "構成案は編集されています。「承認して作成」を選ぶと、ここに表示されている内容で作成されます。",
-      "empty": "構成案にスライドが残っていません。"
+      "empty": "構成案にスライドが残っていません。",
+      "approved": "承認済みのアウトライン",
+      "built": "完成",
+      "now": "作業中",
+      "todo": "未作成",
+      "progress": "{{total}} 枚中 {{done}} 枚完成"
     },
     "suggest": {
       "title": "始め方の例",
@@ -232,18 +237,14 @@
       "undoConfirm": "すべて元に戻す",
       "cancel": "キャンセル"
     },
-    "chip": {
-      "details": "詳細",
-      "input": "入力",
-      "result": "結果",
-      "running": "実行中",
-      "ok": "完了",
-      "failed": "失敗",
-      "goTo": "対象に移動"
+    "did": {
+      "builtOn": "スライド {{n}} を作成しました",
+      "changedOn": "スライド {{n}} を更新しました",
+      "deck": "プレゼンテーションを更新しました",
+      "built_other": "{{count}} 枚のスライドを作成しました",
+      "changed_other": "{{count}} 枚のスライドを更新しました"
     },
     "gate": {
-      "line": "デザインチェックにより、エージェントが修正のため差し戻されました",
-      "round": "ラウンド {{n}}",
       "unseen": "スライド {{n}}: 変更後に確認されていません",
       "unseenGone": "削除されたスライド: 変更後に確認されていません",
       "finding": "スライド {{n}}: {{rule}}",
@@ -251,18 +252,6 @@
       "remainingTitle": "デザインの指摘が残っています",
       "remainingBody": "エージェントは 2 回の修正ラウンドで解決できませんでした。手動で修正するか、もう一度試すようエージェントに依頼してください。",
       "retry": "もう一度修正を試す"
-    },
-    "rule": {
-      "L01": "テキストがボックスからはみ出している",
-      "L02": "コンテンツがスライドからはみ出している",
-      "L03": "テキストが余白にある",
-      "L04": "テキストが小さすぎる",
-      "L05": "コントラスト不足",
-      "L06": "テキストの重なり",
-      "L07": "スライドの余白が多すぎる",
-      "L13": "テキストが多すぎる",
-      "L16": "視覚要素がない",
-      "other": "指摘 {{rule}}"
     },
     "problem": {
       "not_installed": {
@@ -308,58 +297,22 @@
       "fixedTitle": "エージェントの準備ができました",
       "fixedBody": "メッセージをもう一度送信できます。"
     },
-    "tool": {
-      "deck_get_outline": "プレゼンテーションの構成の読み取り",
-      "deck_get_theme": "テーマの読み取り",
-      "slide_get": "スライドの読み取り",
-      "element_get": "オブジェクトの読み取り",
-      "selection_get": "選択範囲の確認",
-      "slide_render": "スライドの表示確認",
-      "deck_render_contact_sheet": "全スライドの表示確認",
-      "slide_create": "スライドの作成",
-      "slide_create_from_html": "スライドの作成",
-      "slide_replace_from_html": "スライドの再デザイン",
-      "slide_update": "スライドの更新",
-      "slide_delete": "スライドの削除",
-      "slide_duplicate": "スライドの複製",
-      "slides_reorder": "スライドの並べ替え",
-      "element_add": "オブジェクトの追加",
-      "element_update": "オブジェクトの更新",
-      "element_delete": "オブジェクトの削除",
-      "elements_arrange": "オブジェクトの配置",
-      "element_convert": "オブジェクトの変換",
-      "text_set": "テキストの更新",
-      "table_set": "表の更新",
-      "chart_set": "グラフの更新",
-      "animation_set": "アニメーションの更新",
-      "theme_update": "テーマの更新",
-      "template_apply": "テンプレートの切り替え",
-      "template_create": "テンプレートの下書き作成",
-      "template_save": "テンプレートの保存",
-      "deck_apply_ops": "プレゼンテーションの更新",
-      "image_generate": "画像の生成",
-      "image_edit": "画像の編集",
-      "image_process": "画像の処理",
-      "stock_search": "写真の検索",
-      "icon_search": "アイコンの検索",
-      "slide_lint": "スライドのデザインチェック",
-      "deck_lint": "プレゼンテーションのデザインチェック",
-      "ui_navigate": "スライドへの移動",
-      "ui_present_options": "候補の表示",
-      "outline_propose": "構成案の提案",
-      "import_inspect": "インポートしたページの調査",
-      "import_eval": "インポートしたページでのコード実行",
-      "import_screenshot": "インポートしたページの表示確認",
-      "import_set_viewport": "インポートしたページのサイズ変更",
-      "import_capture": "スライドの取り込み"
-    },
-    "toolOnSlide": "{{label}} · スライド {{n}}",
-    "toolOther": "ツールの実行: {{name}}",
-    "harnessTool": {
-      "search": "Web 検索",
-      "fetch": "Web ページの読み取り",
-      "file": "添付ファイルの読み取り",
-      "other": "エージェントのツール: {{name}}"
+    "work": {
+      "create": "新しいスライドを作成しています…",
+      "designOn": "スライド {{n}} をデザインしています…",
+      "updateOn": "スライド {{n}} を更新しています…",
+      "lookOn": "スライド {{n}} を確認しています…",
+      "image": "画像を作成しています…",
+      "imageOn": "スライド {{n}} の画像を作成しています…",
+      "review": "プレゼンテーションを見直しています…",
+      "deck": "プレゼンテーションを更新しています…",
+      "template": "テンプレートを準備しています…",
+      "media": "画像とアイコンを探しています…",
+      "web": "Web を検索しています…",
+      "file": "ファイルを読んでいます…",
+      "options": "候補を準備しています…",
+      "outline": "プレゼンテーションの構成を考えています…",
+      "import": "スライドを取り込んでいます…"
     },
     "status": {
       "idle": "エージェント待機中",

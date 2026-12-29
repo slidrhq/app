@@ -323,13 +323,15 @@ describe('size', () => {
   // and the design check names the card taller than what it holds. An eighth, by 1,900, for the
   // bar of the guidelines (ADR-100): a deck that impresses at first sight, its visual concept,
   // the bold move of each slide, a named style carried through, and the CSS that builds depth.
+  // A ninth, by 350, for what the agent writes while it works (ADR-145): the chat no longer lists
+  // its calls, so its own sentences are what the user has to go by, in the user's language.
   const LIMITS: Record<ScopeKind, number> = {
-    deck: 46_450,
-    slide: 35_200,
-    object: 25_150,
+    deck: 46_800,
+    slide: 35_550,
+    object: 25_500,
     // With the five import tools in the catalogue the import module shows its capture step,
     // and it says what the isolated page is not (ADR-036).
-    import: 47_450,
+    import: 47_800,
   };
 
   it.each(SCOPES)('a %s prompt stays within its budget', (scope) => {

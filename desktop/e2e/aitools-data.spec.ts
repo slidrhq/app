@@ -8,7 +8,7 @@ import {
   cellTexts,
   chartDrawn,
   chat,
-  chips,
+  calls,
   collectErrors,
   currentSlide,
   element,
@@ -126,7 +126,7 @@ test('a chart: titles are offered as words, and a pasted text fills the data in 
   // Filling from a text pasted in the chat: the turn is one undo step.
   const pasted = 'לקוחות לפי אזור: צפון 340, מרכז 520, דרום 210, ירושלים 180. בשנה הבאה נצמח.';
   const turn = await say(page, `מלא את הגרף מהטקסט הזה: ${pasted}`);
-  await expect(chips(page).filter({ hasText: 'עדכון גרף' })).toHaveCount(1);
+  expect((await calls(page)).filter((call) => call === 'chart_set:ok')).toHaveLength(1);
   expect((await chart(page)).data).toEqual({
     categories: ['צפון', 'מרכז', 'דרום', 'ירושלים'],
     series: [{ name: 'לקוחות', values: [340, 520, 210, 180] }],

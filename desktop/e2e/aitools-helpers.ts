@@ -329,6 +329,23 @@ export function lastSent(page: Page): Promise<string> {
   }, RUNTIME);
 }
 
+/** What the last call of a tool returned in the chat, as the transcript keeps it. */
+export function returned(page: Page, tool: string): Promise<string> {
+  return page.evaluate(
+    async ([path, name]) => {
+      const { aiOf } = (await import(/* @vite-ignore */ path!)) as typeof Runtime;
+      const id = document.querySelector('[data-testid="chat"]')?.getAttribute('data-thread');
+      const thread = aiOf(window.slidr!).agent.thread({ kind: 'deck' }, id ?? undefined);
+      const parts = thread.store
+        .getState()
+        .entries.flatMap((entry) => (entry.type === 'assistant' ? entry.parts : []));
+      const call = parts.findLast((part) => part.type === 'tool' && part.name === name);
+      return call?.type === 'tool' ? (call.summary ?? '') : '';
+    },
+    [RUNTIME, tool],
+  );
+}
+
 export function deck(page: Page): Promise<Deck> {
   return page.evaluate(() => window.slidr!.bus.deck as unknown) as Promise<Deck>;
 }
@@ -372,7 +389,11 @@ export const focusChip = (page: Page): Locator => page.getByTestId('focus-chip')
 export const chat = (page: Page): Locator => page.getByTestId('chat');
 export const input = (page: Page): Locator => page.getByTestId('chat-input');
 export const turns = (page: Page): Locator => page.getByTestId('chat-assistant');
-export const chips = (page: Page): Locator => page.getByTestId('tool-chip');
+/** The tool calls of the chat's turns, as `name:state`. They are nowhere on the screen (ADR-145). */
+export const calls = (page: Page): Promise<string[]> =>
+  turns(page).evaluateAll((all) =>
+    all.flatMap((turn) => (turn.getAttribute('data-tools') ?? '').split(' ').filter(Boolean)),
+  );
 export const gallery = (page: Page): Locator => page.getByTestId('gallery');
 export const cards = (page: Page): Locator => page.getByTestId('option-card');
 

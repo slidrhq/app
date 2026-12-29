@@ -4,7 +4,7 @@ import {
   addImage,
   addTitle,
   cards,
-  chips,
+  calls,
   collectErrors,
   currentSlide,
   deck,
@@ -37,9 +37,7 @@ test('four variations of a title: four cards, a hover on the slide, a click as o
 
   await say(page, 'תן לי ארבעה ניסוחים אחרים לכותרת');
   // The agent of the one chat reads what is selected, then offers the options for it.
-  await expect(chips(page)).toHaveCount(2);
-  await expect(chips(page).first()).toHaveAttribute('data-tool', 'selection_get');
-  await expect(chips(page).nth(1)).toContainText('הצגת חלופות');
+  expect(await calls(page)).toEqual(['selection_get:ok', 'ui_present_options:ok']);
   await expect(gallery(page)).toHaveAttribute('data-kind', 'text');
   await expect(gallery(page)).toContainText('ארבעה ניסוחים לכותרת');
   await expect(cards(page)).toHaveCount(4);
@@ -221,9 +219,11 @@ test('an image call that was refused leaves no cards waiting for images nobody m
   await addImage(page);
   await openTool(page);
   await say(page, 'תן לי חלופות לתמונה');
-  // The first chip is selection_get: the agent asks which image is selected.
-  await expect(chips(page).nth(1)).toHaveAttribute('data-state', 'failed');
-  await expect(chips(page).nth(2)).toHaveAttribute('data-state', 'ok');
+  // The first call is selection_get: the agent asks which image is selected.
+  expect((await calls(page)).slice(1, 3).map((call) => call.split(':')[1])).toEqual([
+    'failed',
+    'ok',
+  ]);
   // The cards are the two of the call that ran, both made: the bug hunt's `ai-ui.md`, finding
   // 14, was ten cards, eight of them waiting for good under "making images · 2 of 10".
   await expect(cards(page)).toHaveCount(2);

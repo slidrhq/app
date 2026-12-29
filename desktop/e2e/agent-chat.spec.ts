@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
-  chips,
+  calls,
+  chat,
   collectErrors,
   currentSlide,
   input,
@@ -13,7 +14,7 @@ import {
 /*
  * The deck tool's chat in the shell (WG11-T01, T03), against the scripted mock agent: a slide is
  * built in front of the user, the Stage follows it, the turn can be undone, the design check
- * shows as a folded line, and a harness that fails says what to do.
+ * works out of sight, and a harness that fails says what to do.
  */
 
 test('builds a slide in the chat, follows it on the Stage, and undoes the turn', async ({
@@ -34,24 +35,23 @@ test('builds a slide in the chat, follows it on the Stage, and undoes the turn',
   expect(await currentSlide(page)).toBe(deck[1]!.id);
   await expect(page.getByTestId('filmstrip').getByRole('option')).toHaveCount(2);
 
-  // One chip, in plain words, with the slide's number; Markdown in the reply is drawn.
-  const chip = chips(page);
-  await expect(chip).toHaveCount(1);
-  await expect(chip).toHaveAttribute('data-state', 'ok');
-  await expect(chip).toContainText('יצירת שקף · שקף 2');
+  // What the turn did, in plain words, and not the call that did it; Markdown is drawn.
+  expect(await calls(page)).toEqual(['slide_create_from_html:ok']);
+  const did = turn.getByTestId('turn-did');
+  await expect(did).toContainText('נבנה שקף 2');
+  await expect(turn).not.toContainText('slide_create');
   await expect(turn.locator('strong')).toHaveText('תוכנית העבודה לשנת 2027');
 
   // "Undo changes" takes the whole turn back.
   await page.getByTestId('undo-turn').click();
   expect(await slides(page)).toEqual([blank]);
   await expect(turn.getByText('השינויים בוטלו')).toBeVisible();
-  // The chip no longer has a slide to name or to go to.
-  await expect(chip).toContainText('יצירת שקף');
-  await expect(chip).not.toContainText('שקף 2');
+  // What was undone is no longer said to be there.
+  await expect(did).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('a chip goes to its target and unfolds its details', async ({ page }) => {
+test('what a turn did leads to its slide, and shows nothing technical', async ({ page }) => {
   await openChat(page, { script: 'deck-build' });
   await say(page, 'צור שקף פתיחה');
   await say(page, 'הוסף שקף עם המספר המרכזי');
@@ -59,15 +59,19 @@ test('a chip goes to its target and unfolds its details', async ({ page }) => {
   expect(deck.map((s) => s.archetype)).toEqual([undefined, 'hero', 'bigNumber']);
   expect(await currentSlide(page)).toBe(deck[2]!.id);
 
-  const first = chips(page).first();
-  await first.getByRole('button', { name: /מעבר ליעד/ }).click();
+  const first = turns(page).first().getByTestId('turn-did').getByTestId('slide-ref');
+  // The link carries a picture of its slide, drawn small.
+  await expect(first.locator('[data-element-id]').first()).toBeAttached();
+  await first.click();
   expect(await currentSlide(page)).toBe(deck[1]!.id);
+  await expect(chat(page).locator('pre')).toHaveCount(0);
 
-  await expect(first.getByText('קלט')).toHaveCount(0);
-  await first.getByRole('button', { name: 'פרטים' }).click();
-  await expect(first.getByText('קלט')).toBeVisible();
-  await expect(first.locator('pre').first()).toContainText('"name": "פתיחה"');
-  await expect(first.getByText('תוצאה')).toBeVisible();
+  // A slide that moved is named by the number it has now.
+  await page.evaluate(() => {
+    const { bus } = window.slidr!;
+    bus.dispatch({ type: 'slide.move', slideIds: [bus.deck.slides[1]!.id], toIndex: 2 });
+  });
+  await expect(first).toContainText('נבנה שקף 3');
 });
 
 test('warns before undoing a turn over changes made after it', async ({ page }) => {
@@ -97,21 +101,18 @@ test('does not move the Stage when following is off', async ({ page }) => {
   expect(await currentSlide(page)).toBe(before);
 });
 
-test('the design check sends the agent back, as a folded line, until the slide is valid', async ({
+test('the design check sends the agent back, out of sight, until the slide is valid', async ({
   page,
 }) => {
   await openChat(page, { script: 'quality-gate' });
   const turn = await say(page, 'צור שקף פתיחה');
 
-  const gate = turn.getByTestId('gate-line');
-  await expect(gate).toHaveCount(1);
-  await expect(gate).toContainText('בדיקת העיצוב החזירה את הסוכן לתיקון');
-  // Folded by default; unfolded, it says what was sent back, in the user's words.
-  await expect(gate.getByText('תוכן חורג מהשקף')).toHaveCount(0);
-  await gate.getByRole('button').first().click();
-  await expect(gate.getByText('שקף 2: תוכן חורג מהשקף')).toBeVisible();
+  // The app's check and the agent's repair are the work's own business: nothing of them is shown.
+  await expect(turn).toHaveAttribute('data-rounds', '1');
+  await expect(turn).not.toContainText('בדיקת העיצוב');
+  await expect(turn).not.toContainText('תוכן חורג מהשקף');
 
-  await expect(chips(page)).toHaveCount(2);
+  expect(await calls(page)).toHaveLength(2);
   await expect(turn.getByTestId('gate-remaining')).toHaveCount(0);
   expect(await slides(page)).toHaveLength(2);
   // The follow-up is the app's, not a message of the user's.
@@ -121,15 +122,16 @@ test('the design check sends the agent back, as a folded line, until the slide i
 test('after two rounds the findings are left for the user, who can ask again', async ({ page }) => {
   await openChat(page, { script: 'gate-stuck' });
   const turn = await say(page, 'צור שקף פתיחה');
-  await expect(turn.getByTestId('gate-line')).toHaveCount(2);
+  await expect(turn).toHaveAttribute('data-rounds', '2');
   const left = turn.getByTestId('gate-remaining');
   await expect(left).toContainText('נשארו ממצאי עיצוב');
-  await expect(left).toContainText('שקף 2: תוכן חורג מהשקף');
+  // In the user's words alone: the check's message to the agent is not for them.
+  await expect(left.getByRole('listitem')).toHaveText([/^שקף 2: \D+$/]);
 
   await left.getByRole('button', { name: 'נסה לתקן שוב' }).click();
   const retry = turns(page).nth(1);
   await expect(retry).toHaveAttribute('data-outcome', 'completed', { timeout: 30_000 });
-  await expect(retry.getByTestId('gate-line')).toHaveCount(1);
+  await expect(retry).toHaveAttribute('data-rounds', '1');
   await expect(retry.getByTestId('gate-remaining')).toHaveCount(0);
   await expect(page.getByTestId('chat-user')).toHaveCount(1);
 });
@@ -154,13 +156,16 @@ test('shows what the agent is doing, and stops when asked', async ({ page }) => 
   await expect(page.getByTestId('chat-send')).toBeVisible();
 });
 
-test('a failed tool call and a failed turn each say what happened', async ({ page }) => {
+test('a failed call the agent got over is not shown, and a failed turn says what happened', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await openChat(page, { script: 'errors' });
   const first = await say(page, 'Update the title');
   await expect(first).toHaveAttribute('data-outcome', 'completed');
-  await expect(chips(page).first()).toHaveAttribute('data-state', 'failed');
-  await expect(chips(page).nth(1)).toHaveAttribute('data-state', 'ok');
+  // A call that failed and that the agent got over is not the user's to know of.
+  expect((await calls(page)).map((call) => call.split(':')[1])).toEqual(['failed', 'ok']);
+  await expect(first).not.toContainText('נכשל');
 
   const second = await say(page, 'Again');
   await expect(second).toHaveAttribute('data-outcome', 'failed');
@@ -185,6 +190,6 @@ test('Shift+Enter is a new line, and the English chat reads left to right', asyn
   await input(page).press('Enter');
   await expect(page.getByTestId('chat-user')).toHaveText('Line one\nline two');
   await expect(turns(page).first()).toHaveAttribute('data-outcome', 'completed');
-  await expect(chips(page).first()).toContainText('Creating a slide · slide 2');
+  await expect(page.getByTestId('turn-did')).toContainText('Slide 2 built');
   await expect(page.getByTestId('undo-turn')).toHaveText('Undo changes');
 });

@@ -12,22 +12,30 @@ import type { AgentErrorKind, HarnessState, ToolSource, TurnOutcome } from './ag
 export interface TextPart {
   type: 'text';
   text: string;
+  /**
+   * The slides the text names by number, by their ids when the turn ended (`slideMentions.ts`).
+   * Absent while the turn runs, in a text that names none, and in one of an earlier version.
+   */
+  slides?: Record<number, string>;
 }
 
-/** Where a click on a tool chip goes (CHT-U02). */
+/** What in the deck a tool call is about. */
 export interface ToolTarget {
   slideId?: string;
   elementIds?: string[];
 }
 
-/** One tool call, shown as a chip. */
+/**
+ * One tool call. The chat does not show it (ADR-145): it is read for what it did to the slides,
+ * and it is what a session that starts over is told was done.
+ */
 export interface ToolPart {
   type: 'tool';
   /** The harness's id of the call. */
   id: string;
   name: string;
   source: ToolSource;
-  /** The arguments, with long strings cut: for the chip's detail. */
+  /** The arguments, with long strings cut. */
   input: unknown;
   state: 'running' | 'ok' | 'failed';
   /** A short text of the result. */
